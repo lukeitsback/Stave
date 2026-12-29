@@ -526,8 +526,14 @@
     gap: var(--stave-space-2);
   }
 
-  .text-input {
+  .url-row .text-input {
     flex: 1;
+    inline-size: auto;
+  }
+
+  .text-input {
+    inline-size: 100%;
+    box-sizing: border-box;
     min-inline-size: 0;
     block-size: 38px;
     padding: 0 var(--stave-space-3);
