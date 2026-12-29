@@ -12,6 +12,7 @@
     BackupImportMode,
     BackupImportSummary,
     DesktopUpdateInfo,
+    DesktopUpdateProgress,
     DesktopYouTubeAuthStatus,
     GpuCompositingSettingStatus,
     PlaylistImportSummary,
@@ -33,6 +34,9 @@
     youtubeAuthStatus?: DesktopYouTubeAuthStatus | null;
     updateInfo?: DesktopUpdateInfo | null;
     updateChecking?: boolean;
+    updateInstalling?: boolean;
+    updateProgress?: DesktopUpdateProgress | null;
+    updateInstallError?: string | null;
     localFolderCount: number;
     localTrackCount: number;
     localScanning: boolean;
@@ -65,6 +69,7 @@
     onSaveYouTubeAuth?: (cookie: string, sapisid: string, authUser: string) => Promise<void>;
     onClearYouTubeAuth?: () => Promise<void>;
     onCheckUpdate?: () => void;
+    onInstallUpdate?: () => void;
     onManageLocalFolders: () => void;
     onRescanLocalFolders: () => void;
     onExportBackup: () => void;
@@ -90,6 +95,9 @@
     youtubeAuthStatus = null,
     updateInfo = null,
     updateChecking = false,
+    updateInstalling = false,
+    updateProgress = null,
+    updateInstallError = null,
     localFolderCount,
     localTrackCount,
     localScanning,
@@ -122,6 +130,7 @@
     onSaveYouTubeAuth,
     onClearYouTubeAuth,
     onCheckUpdate,
+    onInstallUpdate,
     onManageLocalFolders,
     onRescanLocalFolders,
     onExportBackup,
@@ -602,17 +611,72 @@
               {/if}
             </p>
           </div>
-          <button
-            type="button"
-            class="secondary-btn"
-            disabled={updateChecking}
-            onclick={onCheckUpdate}
-          >
-            {updateChecking ? t('settings.updates.checking') : t('settings.updates.checkBtn')}
-          </button>
+          <div class="diag-actions">
+            <button
+              type="button"
+              class="secondary-btn"
+              disabled={updateChecking || updateInstalling}
+              onclick={onCheckUpdate}
+            >
+              {updateChecking ? t('settings.updates.checking') : t('settings.updates.checkBtn')}
+            </button>
+            {#if updateInfo?.updateAvailable && updateInfo.downloadUrl && updateInfo.expectedSha256 && onInstallUpdate}
+              <button
+                type="button"
+                class="primary-btn"
+                disabled={updateInstalling || updateChecking}
+                onclick={onInstallUpdate}
+              >
+                {updateInstalling
+                  ? updateProgress?.phase === 'verifying'
+                    ? t('settings.updates.verifying')
+                    : updateProgress?.phase === 'launching'
+                      ? t('settings.updates.launching')
+                      : updateProgress?.percent != null
+                        ? t('settings.updates.downloadingPct', { pct: updateProgress.percent })
+                        : t('settings.updates.downloading')
+                  : t('settings.updates.installBtn')}
+              </button>
+            {/if}
+          </div>
         </div>
+        {#if updateInstalling}
+          <div class="update-progress-wrap" role="status" aria-live="polite">
+            <div class="update-progress-track">
+              <div
+                class="update-progress-fill"
+                style:inline-size="{updateProgress?.phase === 'verifying' || updateProgress?.phase === 'launching' ? 100 : (updateProgress?.percent ?? 8)}%"
+              ></div>
+            </div>
+            <p class="status-note num">
+              {#if updateProgress?.phase === 'verifying'}
+                {t('settings.updates.verifying')}
+              {:else if updateProgress?.phase === 'launching'}
+                {t('settings.updates.launching')}
+              {:else if updateProgress?.percent != null}
+                {t('settings.updates.downloadingPct', { pct: updateProgress.percent })}
+              {:else}
+                {t('settings.updates.downloading')}
+              {/if}
+            </p>
+          </div>
+        {/if}
+        {#if updateInstallError}
+          <p class="error-note" role="alert">{decodeRustMessage(updateInstallError)}</p>
+        {/if}
+        {#if updateInfo?.updateAvailable && updateInfo.expectedSha256 && !updateInstalling}
+          <p class="section-sub num">
+            {#if updateInfo.assetSize}
+              {t('settings.updates.verifiedHintSize', {
+                size: fmtDecimal(updateInfo.assetSize / (1024 * 1024), 2),
+              })}
+            {:else}
+              {t('settings.updates.verifiedHint')}
+            {/if}
+          </p>
+        {/if}
         {#if updateInfo?.releaseNotes}
-          <p class="status-note">{updateInfo.releaseNotes}</p>
+          <p class="update-notes">{updateInfo.releaseNotes}</p>
         {/if}
       </section>
     {/if}
@@ -1142,6 +1206,41 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--stave-text-primary);
+  }
+
+  .update-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .update-progress-track {
+    inline-size: 100%;
+    block-size: 6px;
+    border-radius: var(--stave-radius-pill);
+    background-color: var(--stave-surface-elevated);
+    overflow: hidden;
+  }
+
+  .update-progress-fill {
+    block-size: 100%;
+    border-radius: var(--stave-radius-pill);
+    background-color: var(--stave-accent);
+    transition: inline-size 160ms ease-out;
+  }
+
+  .update-notes {
+    margin: 0;
+    padding: var(--stave-space-2) var(--stave-space-3);
+    max-block-size: 140px;
+    overflow-y: auto;
+    border: 0.5px solid var(--stave-hairline-strong);
+    border-radius: var(--stave-radius-card);
+    background-color: var(--stave-surface-low);
+    color: var(--stave-text-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-line;
   }
 
   .error-note {

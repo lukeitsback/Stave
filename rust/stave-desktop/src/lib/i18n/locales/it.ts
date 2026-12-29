@@ -226,7 +226,7 @@ export const it = {
   'settings.youtube.saving': 'Salvataggio...',
   'settings.youtube.saveBtn': 'Salva credenziali nel Keyring',
   'settings.updates.title': 'Aggiornamenti Desktop',
-  'settings.updates.defaultSub': 'Controllo manifest HTTPS opzionale.',
+  'settings.updates.defaultSub': 'Controlla le nuove versioni su GitHub Releases.',
   'settings.updates.unconfiguredSub':
     'Versione {version} · endpoint aggiornamenti non configurato (`STAVE_DESKTOP_UPDATE_URL`).',
   'settings.updates.availableSub':
@@ -234,6 +234,18 @@ export const it = {
   'settings.updates.upToDateSub': 'Stave Desktop {version} è aggiornato.',
   'settings.updates.checking': 'Controllo...',
   'settings.updates.checkBtn': 'Controlla aggiornamenti',
+  'settings.updates.installBtn': 'Scarica e installa',
+  'settings.updates.downloading': 'Download aggiornamento...',
+  'settings.updates.downloadingPct': 'Download aggiornamento ({pct}%)...',
+  'settings.updates.verifying': 'Verifica SHA-256...',
+  'settings.updates.launching': 'Avvio installer...',
+  'settings.updates.verifiedHint':
+    "Installer verificato con SHA-256. Stave si chiuderà per completare l'aggiornamento.",
+  'settings.updates.verifiedHintSize':
+    "Installer verificato con SHA-256 ({size} MiB). Stave si chiuderà per completare l'aggiornamento.",
+  'settings.updates.bannerText': 'Stave {latest} è disponibile',
+  'settings.updates.bannerOpenSettings': 'Dettagli',
+  'settings.updates.dismissBannerAria': 'Nascondi avviso aggiornamento',
   'settings.local.title': 'Musica locale',
   'settings.local.onDevice': 'sul dispositivo',
   'settings.local.scanning': 'Scansione...',
@@ -957,6 +969,20 @@ export const it = {
   'rust.updater.httpError': 'Errore controllo aggiornamenti (HTTP {status}).',
   'rust.updater.manifestTooLarge':
     'Risposta manifest aggiornamenti troppo grande o illeggibile.',
+  'rust.updater.noUpdateAvailable': 'Nessun nuovo aggiornamento disponibile.',
+  'rust.updater.missingChecksum':
+    'Checksum SHA-256 mancante nella release: installazione automatica annullata.',
+  'rust.updater.sha256Mismatch':
+    'Verifica SHA-256 fallita: il file scaricato è stato eliminato.',
+  'rust.updater.hostNotAllowed':
+    'Host di download aggiornamento non autorizzato.',
+  'rust.updater.tooManyRedirects':
+    'Troppi reindirizzamenti durante il download dell’aggiornamento.',
+  'rust.updater.fileTooLarge':
+    'File installer troppo grande rispetto al limite consentito.',
+  'rust.updater.alreadyInProgress':
+    'È già in corso il download di un aggiornamento.',
+  'rust.updater.launchFailed': "Impossibile avviare l'installer: {detail}",
 
   'rust.youtube.cookieRequired': 'Inserisci la stringa Cookie di YouTube.',
   'rust.youtube.cookieInvalidChars': 'La stringa Cookie contiene caratteri non validi.',

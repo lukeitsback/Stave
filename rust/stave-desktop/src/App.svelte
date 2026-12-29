@@ -23,6 +23,8 @@
   import {
     addTrackToPlaylist,
     checkDesktopUpdate,
+    downloadAndInstallDesktopUpdate,
+    onDesktopUpdateProgress,
     clearAllDownloads,
     clearPlaylistCover,
     clearRecentSearches,
@@ -159,6 +161,7 @@
     DailyMix,
     DesktopSettings,
     DesktopUpdateInfo,
+    DesktopUpdateProgress,
     DesktopYouTubeAuthStatus,
     DownloadedTrackEntry,
     GenreId,
@@ -308,6 +311,8 @@
   let downloadingIds = $state<Set<string>>(new Set());
   let recentSearches: string[] = $state([]);
   let unlistenDownload: (() => void) | undefined;
+  let unlistenUpdateProgress: (() => void) | undefined;
+  let startupUpdateCheckTimer: ReturnType<typeof setTimeout> | undefined;
   const downloadedBytes = $derived(
     downloadedTracks.reduce((sum, entry) => sum + (entry.bytes || 0), 0),
   );
@@ -455,8 +460,44 @@
   let diagnosticsError: string | null = $state(null);
   let youtubeAuthStatus: DesktopYouTubeAuthStatus | null = $state(null);
   let gpuCompositingStatus: GpuCompositingSettingStatus | null = $state(null);
-  let updateInfo: DesktopUpdateInfo | null = $state(null);
+  let updateInfo = $state<DesktopUpdateInfo | null>(null);
   let updateChecking = $state(false);
+  let updateInstalling = $state(false);
+  let updateProgress = $state<DesktopUpdateProgress | null>(null);
+  let updateInstallError = $state<string | null>(null);
+  let updateBannerDismissed = $state(false);
+
+  const showUpdateBanner = $derived.by(() => {
+    const info = updateInfo;
+    return Boolean(
+      info?.updateAvailable &&
+        info.downloadUrl &&
+        info.expectedSha256 &&
+        !updateBannerDismissed,
+    );
+  });
+
+  function updateProgressLabel(progress: DesktopUpdateProgress | null): string {
+    if (progress?.phase === 'verifying') return t('settings.updates.verifying');
+    if (progress?.phase === 'launching') return t('settings.updates.launching');
+    if (progress?.percent != null) {
+      return t('settings.updates.downloadingPct', { pct: progress.percent });
+    }
+    return t('settings.updates.downloading');
+  }
+
+  function handleInstallUpdate(): void {
+    if (updateInstalling || !updateInfo?.updateAvailable) return;
+    updateInstalling = true;
+    updateInstallError = null;
+    updateProgress = { phase: 'downloading', downloadedBytes: 0, totalBytes: updateInfo.assetSize ?? null, percent: 0 };
+    void downloadAndInstallDesktopUpdate()
+      .catch((err) => {
+        updateInstallError = formatErrorMessage(err, t('settings.updates.title'));
+        updateInstalling = false;
+        updateProgress = null;
+      });
+  }
   let recoveryStatus: string | null = $state(null);
   let recoveryTesting = $state(false);
   let proxyPort = $state(0);
@@ -1974,6 +2015,33 @@
       })
       .catch(() => {});
 
+    void onDesktopUpdateProgress((progress) => {
+      if (!destroyed) {
+        updateProgress = progress;
+      }
+    })
+      .then((unlisten) => {
+        if (destroyed) {
+          unlisten();
+          return;
+        }
+        unlistenUpdateProgress = unlisten;
+      })
+      .catch(() => {});
+
+    startupUpdateCheckTimer = setTimeout(() => {
+      startupUpdateCheckTimer = undefined;
+      if (destroyed) return;
+      void checkDesktopUpdate()
+        .then((info) => {
+          if (!destroyed && info.updateAvailable) {
+            updateInfo = info;
+            updateBannerDismissed = false;
+          }
+        })
+        .catch(() => {});
+    }, 4000);
+
     if (E2E_ENABLED) {
       const win = window as Window & { __STAVE_E2E__?: StaveE2EApi };
       win.__STAVE_E2E__ = {
@@ -2140,6 +2208,11 @@
     unlistenPlaybackFft?.();
     unlistenParty?.();
     unlistenDownload?.();
+    unlistenUpdateProgress?.();
+    if (startupUpdateCheckTimer) {
+      clearTimeout(startupUpdateCheckTimer);
+      startupUpdateCheckTimer = undefined;
+    }
     if (E2E_ENABLED) {
       const win = window as Window & { __STAVE_E2E__?: StaveE2EApi };
       delete win.__STAVE_E2E__;
@@ -2165,36 +2238,95 @@
     onOpenPalette={() => (paletteOpen = true)}
   />
 
-  <main class={['workspace', rightPanel !== 'none' && 'with-rail', lastError !== null && 'has-error']}>
-    {#if lastError !== null}
-      <div
-        class="error-banner"
-        role="alert"
-        aria-live="assertive"
-        transition:fly={{ y: -8, duration: prefersReducedMotion() ? 0 : 160 }}
-      >
-        <span class="error-banner-text">{decodeRustMessage(lastError)}</span>
-        <button
-          type="button"
-          class="error-banner-close"
-          aria-label={t('app.dismissErrorAria')}
-          onclick={() => (lastError = null)}
-        >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+  <main class={['workspace', rightPanel !== 'none' && 'with-rail', (lastError !== null || showUpdateBanner) && 'has-error']}>
+    {#if lastError !== null || showUpdateBanner}
+      <div class="top-banners">
+        {#if lastError !== null}
+          <div
+            class="error-banner"
+            role="alert"
+            aria-live="assertive"
+            transition:fly={{ y: -8, duration: prefersReducedMotion() ? 0 : 160 }}
           >
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-          </svg>
-        </button>
+            <span class="error-banner-text">{decodeRustMessage(lastError)}</span>
+            <button
+              type="button"
+              class="error-banner-close"
+              aria-label={t('app.dismissErrorAria')}
+              onclick={() => (lastError = null)}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+        {/if}
+        {#if showUpdateBanner && updateInfo}
+          <div
+            class="update-banner"
+            role="status"
+            aria-live="polite"
+            transition:fly={{ y: -8, duration: prefersReducedMotion() ? 0 : 160 }}
+          >
+            <span class="update-banner-text">
+              {#if updateInstalling}
+                {updateProgressLabel(updateProgress)}
+              {:else}
+                {t('settings.updates.bannerText', { latest: updateInfo.latestVersion ?? '' })}
+              {/if}
+            </span>
+            <div class="update-banner-actions">
+              <button
+                type="button"
+                class="update-banner-link"
+                onclick={() => (settingsOpen = true)}
+              >
+                {t('settings.updates.bannerOpenSettings')}
+              </button>
+              <button
+                type="button"
+                class="update-banner-cta"
+                disabled={updateInstalling}
+                onclick={handleInstallUpdate}
+              >
+                {updateInstalling ? updateProgressLabel(updateProgress) : t('settings.updates.installBtn')}
+              </button>
+              <button
+                type="button"
+                class="error-banner-close"
+                aria-label={t('settings.updates.dismissBannerAria')}
+                disabled={updateInstalling}
+                onclick={() => (updateBannerDismissed = true)}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        {/if}
       </div>
     {/if}
     {#if activeDetail?.kind === 'genre'}
@@ -2652,6 +2784,9 @@
     {youtubeAuthStatus}
     {updateInfo}
     {updateChecking}
+    {updateInstalling}
+    {updateProgress}
+    {updateInstallError}
     localFolderCount={localFolders.length}
     localTrackCount={localTracks.length}
     {localScanning}
@@ -2716,14 +2851,17 @@
     }}
     onCheckUpdate={() => {
       updateChecking = true;
+      updateInstallError = null;
       void checkDesktopUpdate()
         .then((info) => {
           updateInfo = info;
+          if (info.updateAvailable) updateBannerDismissed = false;
         })
         .finally(() => {
           updateChecking = false;
         });
     }}
+    onInstallUpdate={handleInstallUpdate}
     onManageLocalFolders={() => handleNavigate('library', 'local')}
     onRescanLocalFolders={() => void handleRescanLocalFolders().catch(() => {})}
     onExportBackup={() => void handleExportBackup()}
@@ -2875,7 +3013,7 @@
     grid-template-columns: minmax(0, 1.35fr) minmax(280px, 340px);
   }
 
-  .workspace > :global(*:not(.error-banner)) {
+  .workspace > :global(*:not(.top-banners)) {
     animation: view-enter var(--stave-dur-fast) var(--stave-ease-out) backwards;
   }
 
@@ -2891,9 +3029,77 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .workspace > :global(*:not(.error-banner)) {
+    .workspace > :global(*:not(.top-banners)) {
       animation: none;
     }
+  }
+
+  .top-banners {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  .update-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--stave-space-3);
+    padding: var(--stave-space-2) var(--stave-space-4);
+    background-color: var(--stave-surface-elevated);
+    color: var(--stave-text-hero);
+    border-block-end: 0.5px solid var(--stave-hairline-strong);
+    border-inline-start: 3px solid var(--stave-accent);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .update-banner-text {
+    min-inline-size: 0;
+    font-weight: 600;
+  }
+
+  .update-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--stave-space-2);
+    flex-shrink: 0;
+  }
+
+  .update-banner-link {
+    block-size: 28px;
+    padding: 0 var(--stave-space-3);
+    border: 0.5px solid var(--stave-control-border);
+    border-radius: var(--stave-radius-pill);
+    background-color: transparent;
+    color: var(--stave-text-primary);
+    font-family: var(--stave-font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .update-banner-link:hover {
+    background-color: var(--stave-surface);
+  }
+
+  .update-banner-cta {
+    block-size: 28px;
+    padding: 0 var(--stave-space-3);
+    border: 0;
+    border-radius: var(--stave-radius-pill);
+    background-color: var(--stave-accent);
+    color: var(--stave-on-accent);
+    font-family: var(--stave-font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .update-banner-cta:disabled {
+    opacity: 0.6;
+    cursor: default;
   }
 
   .status-toast-slot {

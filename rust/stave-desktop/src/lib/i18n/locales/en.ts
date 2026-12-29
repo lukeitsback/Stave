@@ -227,7 +227,7 @@ export const en = {
   'settings.youtube.saving': 'Saving...',
   'settings.youtube.saveBtn': 'Save credentials to Keyring',
   'settings.updates.title': 'Desktop Updates',
-  'settings.updates.defaultSub': 'Optional HTTPS manifest check.',
+  'settings.updates.defaultSub': 'Check for new versions on GitHub Releases.',
   'settings.updates.unconfiguredSub':
     'Version {version} · update endpoint not configured (`STAVE_DESKTOP_UPDATE_URL`).',
   'settings.updates.availableSub':
@@ -235,6 +235,18 @@ export const en = {
   'settings.updates.upToDateSub': 'Stave Desktop {version} is up to date.',
   'settings.updates.checking': 'Checking...',
   'settings.updates.checkBtn': 'Check for updates',
+  'settings.updates.installBtn': 'Download & install',
+  'settings.updates.downloading': 'Downloading update...',
+  'settings.updates.downloadingPct': 'Downloading update ({pct}%)...',
+  'settings.updates.verifying': 'Verifying SHA-256...',
+  'settings.updates.launching': 'Launching installer...',
+  'settings.updates.verifiedHint':
+    'Installer verified with SHA-256. Stave will close to complete the update.',
+  'settings.updates.verifiedHintSize':
+    'Installer verified with SHA-256 ({size} MiB). Stave will close to complete the update.',
+  'settings.updates.bannerText': 'Stave {latest} is available',
+  'settings.updates.bannerOpenSettings': 'Details',
+  'settings.updates.dismissBannerAria': 'Dismiss update notice',
   'settings.local.title': 'Local Music',
   'settings.local.onDevice': 'on device',
   'settings.local.scanning': 'Scanning...',
@@ -956,6 +968,17 @@ export const en = {
   'rust.updater.httpError': 'Update check failed (HTTP {status}).',
   'rust.updater.manifestTooLarge':
     'Update manifest response is too large or unreadable.',
+  'rust.updater.noUpdateAvailable': 'No new update is currently available.',
+  'rust.updater.missingChecksum':
+    'Missing SHA-256 checksum in release: automatic install aborted.',
+  'rust.updater.sha256Mismatch':
+    'SHA-256 verification failed: downloaded file has been deleted.',
+  'rust.updater.hostNotAllowed': 'Update download host is not allowed.',
+  'rust.updater.tooManyRedirects':
+    'Too many redirects while downloading the update.',
+  'rust.updater.fileTooLarge': 'Installer file exceeds the maximum allowed size.',
+  'rust.updater.alreadyInProgress': 'An update download is already in progress.',
+  'rust.updater.launchFailed': 'Failed to launch installer: {detail}',
 
   'rust.youtube.cookieRequired': 'Enter your YouTube Cookie string.',
   'rust.youtube.cookieInvalidChars': 'The Cookie string contains invalid characters.',

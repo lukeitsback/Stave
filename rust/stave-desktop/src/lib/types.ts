@@ -439,6 +439,17 @@ export interface DesktopUpdateInfo {
   downloadUrl: string | null;
   publishedAt: string | null;
   error: string | null;
+  assetName?: string | null;
+  assetSize?: number | null;
+  expectedSha256?: string | null;
+  releaseUrl?: string | null;
+}
+
+export interface DesktopUpdateProgress {
+  phase: 'downloading' | 'verifying' | 'launching';
+  downloadedBytes: number;
+  totalBytes: number | null;
+  percent: number | null;
 }
 
 export type SleepTimerMode = 'off' | 'duration' | 'endOfTrack';

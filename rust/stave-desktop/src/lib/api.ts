@@ -12,6 +12,7 @@ import type {
   DailyMix,
   DesktopSettings,
   DesktopUpdateInfo,
+  DesktopUpdateProgress,
   DesktopYouTubeAuthStatus,
   DownloadProgressEvent,
   DownloadedTrackEntry,
@@ -517,6 +518,18 @@ export function clearYouTubeAuth(): Promise<DesktopYouTubeAuthStatus> {
 
 export function checkDesktopUpdate(): Promise<DesktopUpdateInfo> {
   return invoke<DesktopUpdateInfo>('check_desktop_update');
+}
+
+export function downloadAndInstallDesktopUpdate(): Promise<string> {
+  return invoke<string>('download_and_install_desktop_update');
+}
+
+export function onDesktopUpdateProgress(
+  handler: (progress: DesktopUpdateProgress) => void,
+): Promise<UnlistenFn> {
+  return listen<DesktopUpdateProgress>('desktop-update-progress', (event) => {
+    handler(event.payload);
+  });
 }
 
 // Phase 2a: Authoritative Rust PlaybackController commands & events
