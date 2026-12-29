@@ -11,6 +11,8 @@ pub mod local_media;
 #[cfg(any(feature = "lyrics", feature = "full"))]
 pub mod lyrics;
 pub mod models;
+#[cfg(feature = "full")]
+pub mod playlist_url;
 pub mod stream;
 
 #[cfg(test)]
@@ -42,4 +44,9 @@ pub use local_media::{
 #[cfg(any(feature = "lyrics", feature = "full"))]
 pub use lyrics::{LrcLibClient, LyricsConfig};
 pub use models::*;
+#[cfg(feature = "full")]
+pub use playlist_url::{
+    import_playlist_from_url_preview, PlaylistUrlClient, PlaylistUrlConfig, PlaylistUrlPlatform,
+    PlaylistUrlPreview, PlaylistUrlTrack, MAX_URL_IMPORT_TRACKS, URL_ENRICH_CONCURRENCY,
+};
 pub use stream::{is_public_ip, PublicIpDnsResolver, StreamConfig, StreamResolver};

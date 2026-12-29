@@ -1648,6 +1648,16 @@ impl LibraryStore {
         description: &str,
         items: &[(Track, bool)],
     ) -> StaveResult<(Playlist, usize, usize)> {
+        self.create_playlist_with_tracks_and_cover_atomic(title, description, "", items)
+    }
+
+    pub(crate) fn create_playlist_with_tracks_and_cover_atomic(
+        &self,
+        title: &str,
+        description: &str,
+        cover_url: &str,
+        items: &[(Track, bool)],
+    ) -> StaveResult<(Playlist, usize, usize)> {
         let trimmed_title = title.trim();
         if trimmed_title.is_empty() {
             return Err(StaveError::InvalidInput(
@@ -1656,6 +1666,7 @@ impl LibraryStore {
         }
         let id = generate_playlist_id(trimmed_title);
         let desc = description.trim().to_string();
+        let trimmed_cover = cover_url.trim().to_string();
         let now = self.next_timestamp_ms();
         let conn = self.lock_conn();
         run_immediate_tx(&conn, |tx| {
@@ -1663,8 +1674,8 @@ impl LibraryStore {
                 "INSERT INTO playlists (
                     id, title, description, cover_url, custom_cover_url,
                     is_public, featured_artists, updated_at
-                ) VALUES (?1, ?2, ?3, '', NULL, 1, '', ?4)",
-                params![id, trimmed_title, desc, now],
+                ) VALUES (?1, ?2, ?3, ?4, NULL, 1, '', ?5)",
+                params![id, trimmed_title, desc, trimmed_cover, now],
             )
             .map_err(db_err)?;
 
@@ -1697,7 +1708,7 @@ impl LibraryStore {
                 id,
                 title: trimmed_title.to_string(),
                 description: desc,
-                cover_url: String::new(),
+                cover_url: trimmed_cover,
                 track_count: i32::try_from(tracks.len()).unwrap_or(i32::MAX),
                 tracks,
                 custom_cover_url: None,

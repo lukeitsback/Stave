@@ -2781,7 +2781,7 @@ fn normalize_match_text(raw: &str) -> String {
     crate::stream::fold_unicode_for_matching(raw)
 }
 
-fn compute_fallback_track_id(title: &str, artist: &str) -> String {
+pub(crate) fn compute_fallback_track_id(title: &str, artist: &str) -> String {
     let key = format!(
         "{}|{}",
         normalize_match_text(title),
@@ -2796,7 +2796,7 @@ fn compute_fallback_track_id(title: &str, artist: &str) -> String {
     id
 }
 
-fn pick_best_catalog_match(file_track: &PlaylistFileTrack, candidates: &[Track]) -> Option<Track> {
+pub(crate) fn pick_best_catalog_match(file_track: &PlaylistFileTrack, candidates: &[Track]) -> Option<Track> {
     if candidates.is_empty() {
         return None;
     }
