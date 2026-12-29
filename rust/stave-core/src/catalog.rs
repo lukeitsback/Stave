@@ -1,6 +1,6 @@
 use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use regex::Regex;
 use reqwest::header::{ACCEPT, USER_AGENT};
@@ -13,7 +13,9 @@ use url::Url;
 
 use crate::diagnostics::DiagnosticsBuffer;
 use crate::error::{StaveError, StaveResult};
-use crate::models::{Album, Artist, Playlist, Track};
+use crate::models::{
+    Album, Artist, CatalogPlaylistSummary, GenreId, GenreOverview, Playlist, Track,
+};
 use crate::stream::{
     check_redirect_target, read_bounded_text, validate_base_url_keeping_path, PublicIpDnsResolver,
     MAX_JSON_BODY_BYTES,
@@ -21,6 +23,14 @@ use crate::stream::{
 
 const DEEZER_PLACEHOLDER_HASH: &str = "d41d8cd98f00b204e9800998ecf8427e";
 const ITALIAN_TOP_PLAYLIST_ID: &str = "1116187241";
+const DEEZER_QUOTA_ERROR_CODE: u64 = 4;
+const DEEZER_QUOTA_RETRY_DELAY: Duration = Duration::from_millis(600);
+const GENRE_TRACKS_LIMIT: usize = 30;
+const GENRE_RADIO_TOP_UP_THRESHOLD: usize = 20;
+const GENRE_PLAYLISTS_LIMIT: usize = 8;
+const GENRE_PLAYLISTS_MIN_TRACKS: i32 = 15;
+const GENRE_PLAYLISTS_MIN_NON_SEASONAL: usize = 4;
+const GENRE_ALBUMS_LIMIT: usize = 8;
 const ARTIST_SEARCH_FETCH_LIMIT: usize = 30;
 const ITUNES_ARTWORK_FALLBACK_LIMIT: usize = 5;
 const ITUNES_ARTWORK_MAX_CONCURRENCY: usize = 4;
@@ -294,6 +304,236 @@ fn track_dedupe_key(track: &Track) -> String {
     )
 }
 
+struct GenreSpec {
+    genre_id: Option<u32>,
+    radios: &'static [u64],
+    editors: &'static [u64],
+    editorial_playlists: &'static [&'static str],
+    extra_charts: &'static [u32],
+}
+
+fn genre_spec(genre: GenreId) -> GenreSpec {
+    match genre {
+        GenreId::Pop => GenreSpec {
+            genre_id: Some(132),
+            radios: &[31061, 37151],
+            editors: &[753546365],
+            editorial_playlists: &["1036183001", "248297032", "867825522"],
+            extra_charts: &[],
+        },
+        GenreId::HipHop => GenreSpec {
+            genre_id: Some(116),
+            radios: &[30991, 42302],
+            editors: &[917475151],
+            editorial_playlists: &["1724212365", "12547421383", "7662551722"],
+            extra_charts: &[],
+        },
+        GenreId::Italian => GenreSpec {
+            genre_id: None,
+            radios: &[31531],
+            editors: &[],
+            editorial_playlists: &[
+                "6911975164",
+                "1931998962",
+                "3428621262",
+                "579513551",
+                ITALIAN_TOP_PLAYLIST_ID,
+            ],
+            extra_charts: &[],
+        },
+        GenreId::Electronic => GenreSpec {
+            genre_id: Some(106),
+            radios: &[30621, 30951, 648],
+            editors: &[752926945],
+            editorial_playlists: &["1902101402", "706093725", "1265545381", "1950581322"],
+            extra_charts: &[113],
+        },
+        GenreId::Rock => GenreSpec {
+            genre_id: Some(152),
+            radios: &[37765, 42182],
+            editors: &[753566875],
+            editorial_playlists: &["1306931615", "3126664682", "1405240385", "8621268482"],
+            extra_charts: &[],
+        },
+        GenreId::Rnb => GenreSpec {
+            genre_id: Some(165),
+            radios: &[30881, 30811],
+            editors: &[],
+            editorial_playlists: &["1999466402", "2021626162", "1257789321"],
+            extra_charts: &[],
+        },
+        GenreId::Indie => GenreSpec {
+            genre_id: Some(85),
+            radios: &[30771, 30781],
+            editors: &[753543485],
+            editorial_playlists: &["1402845615", "1750314842", "8929584182", "9341070582"],
+            extra_charts: &[],
+        },
+        GenreId::Jazz => GenreSpec {
+            genre_id: Some(129),
+            radios: &[31031, 31051],
+            editors: &[902801015],
+            editorial_playlists: &["1615514485", "1914526462", "3530284002", "13671548381"],
+            extra_charts: &[],
+        },
+        GenreId::Classical => GenreSpec {
+            genre_id: Some(98),
+            radios: &[30661, 42502],
+            editors: &[353978015],
+            editorial_playlists: &["747148961", "1618355015", "4590807924", "1699167521"],
+            extra_charts: &[],
+        },
+        GenreId::Metal => GenreSpec {
+            genre_id: Some(464),
+            radios: &[30901, 42222],
+            editors: &[577457871],
+            editorial_playlists: &["2655390504", "1050179021", "1367442165", "1159266401"],
+            extra_charts: &[],
+        },
+        GenreId::Latin => GenreSpec {
+            genre_id: Some(197),
+            radios: &[30941, 36791],
+            editors: &[3115986664],
+            editorial_playlists: &["178699142", "1273315391", "789123393", "3482267886"],
+            extra_charts: &[122],
+        },
+        GenreId::SoulFunk => GenreSpec {
+            genre_id: Some(169),
+            radios: &[42402, 30831, 30861],
+            editors: &[2862678264],
+            editorial_playlists: &["4485213484", "5505174422", "1950386602", "1257789321"],
+            extra_charts: &[],
+        },
+    }
+}
+
+fn is_seasonal_playlist_title(title: &str) -> bool {
+    let lower = title.to_lowercase();
+    [
+        "christmas",
+        "xmas",
+        "natale",
+        "noel",
+        "noël",
+        "holiday",
+        "halloween",
+    ]
+    .iter()
+    .any(|kw| lower.contains(kw))
+}
+
+fn now_epoch_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis().min(i64::MAX as u128) as i64)
+        .unwrap_or(0)
+}
+
+fn extract_playlist_cover(obj: &serde_json::Map<String, Value>) -> String {
+    ["picture_xl", "picture_big", "picture_medium"]
+        .iter()
+        .find_map(|key| non_blank_str(obj, key))
+        .unwrap_or_default()
+}
+
+fn parse_playlist_summary(obj: &serde_json::Map<String, Value>) -> Option<CatalogPlaylistSummary> {
+    let id = json_u64(obj, "id").unwrap_or(0);
+    if id == 0 {
+        return None;
+    }
+    let title = non_blank_str(obj, "title").unwrap_or_else(|| "Playlist".to_string());
+    let description = non_blank_str(obj, "description").unwrap_or_default();
+    let cover_url = extract_playlist_cover(obj);
+    let creator = obj
+        .get("creator")
+        .and_then(Value::as_object)
+        .and_then(|c| non_blank_str(c, "name"))
+        .or_else(|| {
+            obj.get("user")
+                .and_then(Value::as_object)
+                .and_then(|u| non_blank_str(u, "name"))
+        })
+        .unwrap_or_default();
+    let track_count = json_u64(obj, "nb_tracks")
+        .or_else(|| {
+            obj.get("tracks")
+                .and_then(Value::as_object)
+                .and_then(|t| t.get("data"))
+                .and_then(Value::as_array)
+                .map(|a| a.len() as u64)
+        })
+        .map(|n| n.min(i32::MAX as u64) as i32)
+        .unwrap_or(0);
+
+    Some(CatalogPlaylistSummary {
+        id: id.to_string(),
+        title,
+        description,
+        cover_url,
+        creator,
+        track_count,
+    })
+}
+
+fn parse_album_summary(item: &serde_json::Map<String, Value>) -> Option<Album> {
+    let album_id = json_u64(item, "id").unwrap_or(0);
+    if album_id == 0 {
+        return None;
+    }
+    let record_type = non_blank_str(item, "record_type")
+        .map(|s| s.to_lowercase())
+        .unwrap_or_else(|| "album".to_string());
+    let title = non_blank_str(item, "title").unwrap_or_else(|| "Album".to_string());
+    let cover_url = extract_album_cover(item);
+    let artist = item
+        .get("artist")
+        .and_then(Value::as_object)
+        .and_then(|a| non_blank_str(a, "name"))
+        .unwrap_or_default();
+    let release_year = non_blank_str(item, "release_date")
+        .map(|d| d.chars().take(4).collect())
+        .unwrap_or_default();
+
+    Some(Album {
+        id: album_id.to_string(),
+        title,
+        artist,
+        cover_url,
+        release_year,
+        record_type,
+        tracks: Vec::new(),
+    })
+}
+
+fn append_unique_tracks(
+    out: &mut Vec<Track>,
+    seen_ids: &mut HashSet<String>,
+    seen_keys: &mut HashSet<String>,
+    candidates: Vec<Track>,
+    limit: usize,
+) {
+    for track in candidates {
+        if out.len() >= limit {
+            break;
+        }
+        let key = track_dedupe_key(&track);
+        if seen_ids.contains(&track.id) || seen_keys.contains(&key) {
+            continue;
+        }
+        seen_ids.insert(track.id.clone());
+        seen_keys.insert(key);
+        out.push(track);
+    }
+}
+
+fn join_partial_errors(errors: Vec<String>) -> Option<String> {
+    if errors.is_empty() {
+        None
+    } else {
+        Some(errors.join(" | "))
+    }
+}
+
 fn extract_numeric_id(raw_id: &str) -> Option<String> {
     let trimmed = raw_id.trim();
     let stripped = trimmed
@@ -392,57 +632,69 @@ impl CatalogClient {
     }
 
     async fn fetch_json(&self, url: Url, check_deezer_error: bool) -> StaveResult<Value> {
-        let response = self
-            .client
-            .get(url.clone())
-            .header(USER_AGENT, &self.config.user_agent)
-            .header(ACCEPT, "application/json")
-            .send()
-            .await
-            .map_err(|e| {
-                self.diagnostics
-                    .log("catalog", &format!("HTTP request failed: {e}"));
-                StaveError::Network(format!("catalog request failed: {e}"))
-            })?;
+        for attempt in 0..2 {
+            let response = self
+                .client
+                .get(url.clone())
+                .header(USER_AGENT, &self.config.user_agent)
+                .header(ACCEPT, "application/json")
+                .send()
+                .await
+                .map_err(|e| {
+                    self.diagnostics
+                        .log("catalog", &format!("HTTP request failed: {e}"));
+                    StaveError::Network(format!("catalog request failed: {e}"))
+                })?;
 
-        let status = response.status();
-        if status == reqwest::StatusCode::NOT_FOUND {
-            return Err(StaveError::NotFound(format!(
-                "resource not found (HTTP {})",
-                status.as_u16()
-            )));
-        }
-        if !status.is_success() {
-            return Err(StaveError::Network(format!(
-                "catalog API error HTTP {}",
-                status.as_u16()
-            )));
-        }
-
-        let body = read_bounded_text(response, MAX_JSON_BODY_BYTES)
-            .await
-            .map_err(|e| StaveError::Network(format!("failed to read catalog body: {e}")))?;
-        let json: Value = serde_json::from_str(&body)
-            .map_err(|e| StaveError::Network(format!("invalid catalog JSON: {e}")))?;
-
-        if check_deezer_error {
-            if let Some(err_obj) = json.get("error").filter(|v| !v.is_null()) {
-                let code = err_obj
-                    .as_object()
-                    .and_then(|o| json_u64(o, "code"))
-                    .unwrap_or(0);
-                let message = err_obj
-                    .as_object()
-                    .and_then(|o| non_blank_str(o, "message"))
-                    .unwrap_or_else(|| "Deezer error".to_string());
-                if code == 800 {
-                    return Err(StaveError::NotFound(message));
-                }
-                return Err(StaveError::Network(message));
+            let status = response.status();
+            if status == reqwest::StatusCode::NOT_FOUND {
+                return Err(StaveError::NotFound(format!(
+                    "resource not found (HTTP {})",
+                    status.as_u16()
+                )));
             }
+            if !status.is_success() {
+                return Err(StaveError::Network(format!(
+                    "catalog API error HTTP {}",
+                    status.as_u16()
+                )));
+            }
+
+            let body = read_bounded_text(response, MAX_JSON_BODY_BYTES)
+                .await
+                .map_err(|e| StaveError::Network(format!("failed to read catalog body: {e}")))?;
+            let json: Value = serde_json::from_str(&body)
+                .map_err(|e| StaveError::Network(format!("invalid catalog JSON: {e}")))?;
+
+            if check_deezer_error {
+                if let Some(err_obj) = json.get("error").filter(|v| !v.is_null()) {
+                    let code = err_obj
+                        .as_object()
+                        .and_then(|o| json_u64(o, "code"))
+                        .unwrap_or(0);
+                    let message = err_obj
+                        .as_object()
+                        .and_then(|o| non_blank_str(o, "message"))
+                        .unwrap_or_else(|| "Deezer error".to_string());
+                    if code == DEEZER_QUOTA_ERROR_CODE && attempt == 0 {
+                        self.diagnostics
+                            .log("catalog", "Deezer quota hit (code 4), retrying once");
+                        tokio::time::sleep(DEEZER_QUOTA_RETRY_DELAY).await;
+                        continue;
+                    }
+                    if code == 800 {
+                        return Err(StaveError::NotFound(message));
+                    }
+                    return Err(StaveError::Network(message));
+                }
+            }
+
+            return Ok(json);
         }
 
-        Ok(json)
+        Err(StaveError::Network(
+            "catalog request exhausted retries".to_string(),
+        ))
     }
 
     async fn fetch_tracks_from_url(&self, url: Url, limit: usize) -> StaveResult<Vec<Track>> {
@@ -602,33 +854,13 @@ impl CatalogClient {
         let mut seen_ids = HashSet::new();
         let mut albums = Vec::new();
         for item in data.iter().filter_map(Value::as_object) {
-            let album_id = json_u64(item, "id").unwrap_or(0);
-            if album_id == 0 || !seen_ids.insert(album_id) {
+            let Some(album) = parse_album_summary(item) else {
+                continue;
+            };
+            if !seen_ids.insert(album.id.clone()) {
                 continue;
             }
-            let title = non_blank_str(item, "title").unwrap_or_else(|| "Album".to_string());
-            let cover_url = extract_album_cover(item);
-            let record_type = non_blank_str(item, "record_type")
-                .map(|s| s.to_lowercase())
-                .unwrap_or_else(|| "album".to_string());
-            let artist = item
-                .get("artist")
-                .and_then(Value::as_object)
-                .and_then(|a| non_blank_str(a, "name"))
-                .unwrap_or_default();
-            let release_year = non_blank_str(item, "release_date")
-                .map(|d| d.chars().take(4).collect())
-                .unwrap_or_default();
-
-            albums.push(Album {
-                id: album_id.to_string(),
-                title,
-                artist,
-                cover_url,
-                release_year,
-                record_type,
-                tracks: Vec::new(),
-            });
+            albums.push(album);
             if albums.len() >= limit {
                 break;
             }
@@ -1033,10 +1265,7 @@ impl CatalogClient {
         let title = non_blank_str(obj, "title").unwrap_or_else(|| "Playlist".to_string());
         let description =
             non_blank_str(obj, "description").unwrap_or_else(|| "Curata da Stave".to_string());
-        let cover_url = ["picture_xl", "picture_big", "picture_medium"]
-            .iter()
-            .find_map(|key| non_blank_str(obj, key))
-            .unwrap_or_default();
+        let cover_url = extract_playlist_cover(obj);
 
         let data_array = obj
             .get("tracks")
@@ -1235,6 +1464,659 @@ impl CatalogClient {
 
         tracks.truncate(safe_limit);
         Ok(tracks)
+    }
+
+    pub async fn get_radio_tracks(&self, radio_id: u64, limit: usize) -> StaveResult<Vec<Track>> {
+        if radio_id == 0 || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let url = self.build_deezer_url(
+            &format!("/radio/{radio_id}/tracks"),
+            &[("limit", limit.to_string())],
+        )?;
+        self.fetch_tracks_from_url(url, limit).await
+    }
+
+    pub async fn get_genre_radio_ids(&self, genre_id: u32) -> StaveResult<Vec<u64>> {
+        if genre_id == 0 {
+            return Ok(Vec::new());
+        }
+        let url = self.build_deezer_url(&format!("/genre/{genre_id}/radios"), &[])?;
+        let json = self.fetch_json(url, true).await?;
+        let Some(data) = json.get("data").and_then(Value::as_array) else {
+            return Ok(Vec::new());
+        };
+        let mut seen = HashSet::new();
+        let mut ids = Vec::new();
+        for item in data.iter().filter_map(Value::as_object) {
+            let id = json_u64(item, "id").unwrap_or(0);
+            if id > 0 && seen.insert(id) {
+                ids.push(id);
+            }
+        }
+        Ok(ids)
+    }
+
+    async fn fetch_playlist_summaries_from_url(
+        &self,
+        url: Url,
+        limit: usize,
+    ) -> StaveResult<Vec<CatalogPlaylistSummary>> {
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        let json = self.fetch_json(url, true).await?;
+        let Some(data) = json.get("data").and_then(Value::as_array) else {
+            return Ok(Vec::new());
+        };
+        let mut seen_ids = HashSet::new();
+        let mut playlists = Vec::new();
+        for item in data.iter().filter_map(Value::as_object) {
+            let Some(summary) = parse_playlist_summary(item) else {
+                continue;
+            };
+            if seen_ids.insert(summary.id.clone()) {
+                playlists.push(summary);
+                if playlists.len() >= limit {
+                    break;
+                }
+            }
+        }
+        Ok(playlists)
+    }
+
+    pub async fn get_genre_chart_playlists(
+        &self,
+        genre_id: u32,
+        limit: usize,
+    ) -> StaveResult<Vec<CatalogPlaylistSummary>> {
+        if genre_id == 0 || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let url = self.build_deezer_url(
+            &format!("/chart/{genre_id}/playlists"),
+            &[("limit", limit.to_string())],
+        )?;
+        self.fetch_playlist_summaries_from_url(url, limit).await
+    }
+
+    pub async fn get_user_playlists(
+        &self,
+        user_id: u64,
+        limit: usize,
+    ) -> StaveResult<Vec<CatalogPlaylistSummary>> {
+        if user_id == 0 || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let url = self.build_deezer_url(
+            &format!("/user/{user_id}/playlists"),
+            &[("limit", limit.to_string())],
+        )?;
+        self.fetch_playlist_summaries_from_url(url, limit).await
+    }
+
+    pub async fn get_playlist_summary(
+        &self,
+        playlist_id: &str,
+    ) -> StaveResult<CatalogPlaylistSummary> {
+        let numeric_id = extract_numeric_id(playlist_id)
+            .ok_or_else(|| StaveError::InvalidInput("invalid playlist_id".to_string()))?;
+        let url = self.build_deezer_url(&format!("/playlist/{numeric_id}"), &[])?;
+        let json = self.fetch_json(url, true).await?;
+        let obj = json
+            .as_object()
+            .ok_or_else(|| StaveError::Network("invalid playlist payload".to_string()))?;
+        parse_playlist_summary(obj)
+            .ok_or_else(|| StaveError::NotFound(format!("playlist {numeric_id} not found")))
+    }
+
+    async fn fetch_filtered_albums_from_url(
+        &self,
+        url: Url,
+        limit: usize,
+    ) -> StaveResult<Vec<Album>> {
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        let json = self.fetch_json(url, true).await?;
+        let Some(data) = json.get("data").and_then(Value::as_array) else {
+            return Ok(Vec::new());
+        };
+        let mut seen_ids = HashSet::new();
+        let mut albums = Vec::new();
+        for item in data.iter().filter_map(Value::as_object) {
+            let Some(album) = parse_album_summary(item) else {
+                continue;
+            };
+            if album.record_type == "compile" || album.record_type == "compilation" {
+                continue;
+            }
+            if seen_ids.insert(album.id.clone()) {
+                albums.push(album);
+                if albums.len() >= limit {
+                    break;
+                }
+            }
+        }
+        Ok(albums)
+    }
+
+    pub async fn get_editorial_selection_albums(
+        &self,
+        genre_id: u32,
+        limit: usize,
+    ) -> StaveResult<Vec<Album>> {
+        if genre_id == 0 || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let url = self.build_deezer_url(
+            &format!("/editorial/{genre_id}/selection"),
+            &[("limit", limit.to_string())],
+        )?;
+        self.fetch_filtered_albums_from_url(url, limit).await
+    }
+
+    pub async fn get_chart_albums(&self, genre_id: u32, limit: usize) -> StaveResult<Vec<Album>> {
+        if genre_id == 0 || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let url = self.build_deezer_url(
+            &format!("/chart/{genre_id}/albums"),
+            &[("limit", limit.to_string())],
+        )?;
+        self.fetch_filtered_albums_from_url(url, limit).await
+    }
+
+    async fn fetch_italian_genre_overview(&self, spec: GenreSpec) -> StaveResult<GenreOverview> {
+        const ITALIAN_BUNDLE_IDS: [&str; 4] = [
+            "6911975164", // Ti Amo Italia (Deezer Moods Editor)
+            "1931998962", // Cantautori Italiani (Digster Italy)
+            "3428621262", // Rap Italiano (Filtr Italy)
+            "579513551",  // Top Hits Italy (Filtr Italy)
+        ];
+
+        let mut errors = Vec::new();
+        let mut last_err: Option<StaveError> = None;
+
+        let mut join_set = JoinSet::new();
+        for (idx, pid) in ITALIAN_BUNDLE_IDS.iter().enumerate() {
+            let client = self.clone();
+            let pid_str = (*pid).to_string();
+            join_set.spawn(async move {
+                let res = client.get_playlist_details(&pid_str).await;
+                (idx, pid_str, res)
+            });
+        }
+
+        let mut loaded_playlists: Vec<(usize, Playlist)> = Vec::new();
+        while let Some(res) = join_set.join_next().await {
+            if let Ok((idx, pid, fetch_res)) = res {
+                match fetch_res {
+                    Ok(pl) if !pl.tracks.is_empty() => loaded_playlists.push((idx, pl)),
+                    Ok(_) => errors.push(format!("playlist {pid} empty")),
+                    Err(e) => {
+                        errors.push(format!("playlist {pid}: {e}"));
+                        last_err = Some(e);
+                    }
+                }
+            }
+        }
+        loaded_playlists.sort_by_key(|(idx, _)| *idx);
+
+        let mut queues: Vec<VecDeque<Track>> = loaded_playlists
+            .iter()
+            .map(|(_, pl)| pl.tracks.iter().cloned().collect())
+            .collect();
+
+        let mut tracks = Vec::new();
+        let mut seen_ids = HashSet::new();
+        let mut seen_keys = HashSet::new();
+        let mut progressed = true;
+        while progressed && tracks.len() < GENRE_TRACKS_LIMIT {
+            progressed = false;
+            for queue in &mut queues {
+                while let Some(candidate) = queue.pop_front() {
+                    let key = track_dedupe_key(&candidate);
+                    if seen_ids.contains(&candidate.id) || seen_keys.contains(&key) {
+                        continue;
+                    }
+                    seen_ids.insert(candidate.id.clone());
+                    seen_keys.insert(key);
+                    tracks.push(candidate);
+                    progressed = true;
+                    if tracks.len() >= GENRE_TRACKS_LIMIT {
+                        break;
+                    }
+                    break;
+                }
+                if tracks.len() >= GENRE_TRACKS_LIMIT {
+                    break;
+                }
+            }
+        }
+
+        if tracks.is_empty() {
+            if let Some(&radio_id) = spec.radios.first() {
+                match self.get_radio_tracks(radio_id, GENRE_TRACKS_LIMIT).await {
+                    Ok(radio_tracks) if !radio_tracks.is_empty() => {
+                        append_unique_tracks(
+                            &mut tracks,
+                            &mut seen_ids,
+                            &mut seen_keys,
+                            radio_tracks,
+                            GENRE_TRACKS_LIMIT,
+                        );
+                    }
+                    Ok(_) => errors.push(format!("radio {radio_id} empty")),
+                    Err(e) => {
+                        errors.push(format!("radio {radio_id}: {e}"));
+                        last_err = Some(e);
+                    }
+                }
+            }
+        }
+
+        if tracks.is_empty() {
+            match self.get_italian_top_chart(GENRE_TRACKS_LIMIT).await {
+                Ok(chart_tracks) if !chart_tracks.is_empty() => {
+                    append_unique_tracks(
+                        &mut tracks,
+                        &mut seen_ids,
+                        &mut seen_keys,
+                        chart_tracks,
+                        GENRE_TRACKS_LIMIT,
+                    );
+                }
+                Ok(_) => errors.push("top italy chart empty".to_string()),
+                Err(e) => {
+                    errors.push(format!("top italy chart: {e}"));
+                    last_err = Some(e);
+                }
+            }
+        }
+
+        let mut playlists = Vec::new();
+        let mut seen_pl_ids = HashSet::new();
+        for (_, pl) in &loaded_playlists {
+            if seen_pl_ids.insert(pl.id.clone()) {
+                playlists.push(CatalogPlaylistSummary {
+                    id: pl.id.clone(),
+                    title: pl.title.clone(),
+                    description: pl.description.clone(),
+                    cover_url: pl.cover_url.clone(),
+                    creator: String::new(),
+                    track_count: pl.track_count,
+                });
+            }
+        }
+
+        if playlists.len() < GENRE_PLAYLISTS_LIMIT && !seen_pl_ids.contains(ITALIAN_TOP_PLAYLIST_ID)
+        {
+            if let Ok(top_it) = self.get_playlist_summary(ITALIAN_TOP_PLAYLIST_ID).await {
+                if seen_pl_ids.insert(top_it.id.clone()) {
+                    playlists.push(top_it);
+                }
+            }
+        }
+        playlists.truncate(GENRE_PLAYLISTS_LIMIT);
+
+        let mut albums = Vec::new();
+        let mut seen_album_ids = HashSet::new();
+        for track in &tracks {
+            if albums.len() >= GENRE_ALBUMS_LIMIT {
+                break;
+            }
+            let Some(album_id) = track.album_id.as_deref().map(str::trim) else {
+                continue;
+            };
+            if album_id.is_empty() || track.cover_url.trim().is_empty() {
+                continue;
+            }
+            if !seen_album_ids.insert(album_id.to_string()) {
+                continue;
+            }
+            albums.push(Album {
+                id: album_id.to_string(),
+                title: track.album.clone(),
+                artist: track.artist.clone(),
+                cover_url: track.cover_url.clone(),
+                release_year: String::new(),
+                record_type: "album".to_string(),
+                tracks: Vec::new(),
+            });
+        }
+
+        if tracks.is_empty() && playlists.is_empty() && albums.is_empty() {
+            return Err(last_err.unwrap_or_else(|| {
+                StaveError::NotFound("no Italian genre content available".to_string())
+            }));
+        }
+
+        Ok(GenreOverview {
+            genre_id: GenreId::Italian.as_slug().to_string(),
+            tracks,
+            playlists,
+            albums,
+            fetched_at_ms: now_epoch_ms(),
+            from_cache: false,
+            is_stale_offline: false,
+            partial_error: join_partial_errors(errors),
+        })
+    }
+
+    async fn fetch_genre_tracks(
+        &self,
+        genre_id: u32,
+        spec: &GenreSpec,
+    ) -> (Vec<Track>, Vec<String>, Option<StaveError>) {
+        let mut tracks = Vec::new();
+        let mut seen_ids = HashSet::new();
+        let mut seen_keys = HashSet::new();
+        let mut errors = Vec::new();
+        let mut last_err: Option<StaveError> = None;
+
+        for &radio_id in spec.radios {
+            if tracks.len() >= GENRE_RADIO_TOP_UP_THRESHOLD {
+                break;
+            }
+            match self.get_radio_tracks(radio_id, GENRE_TRACKS_LIMIT).await {
+                Ok(batch) if !batch.is_empty() => {
+                    append_unique_tracks(
+                        &mut tracks,
+                        &mut seen_ids,
+                        &mut seen_keys,
+                        batch,
+                        GENRE_TRACKS_LIMIT,
+                    );
+                }
+                Ok(_) => errors.push(format!("radio {radio_id} empty")),
+                Err(e) => {
+                    errors.push(format!("radio {radio_id}: {e}"));
+                    last_err = Some(e);
+                }
+            }
+        }
+
+        if tracks.is_empty() {
+            match self.get_genre_radio_ids(genre_id).await {
+                Ok(discovered_ids) => {
+                    let tried: HashSet<u64> = spec.radios.iter().copied().collect();
+                    let mut attempts = 0usize;
+                    for radio_id in discovered_ids {
+                        if tried.contains(&radio_id) {
+                            continue;
+                        }
+                        if attempts >= 2 || tracks.len() >= GENRE_RADIO_TOP_UP_THRESHOLD {
+                            break;
+                        }
+                        attempts += 1;
+                        match self.get_radio_tracks(radio_id, GENRE_TRACKS_LIMIT).await {
+                            Ok(batch) if !batch.is_empty() => {
+                                append_unique_tracks(
+                                    &mut tracks,
+                                    &mut seen_ids,
+                                    &mut seen_keys,
+                                    batch,
+                                    GENRE_TRACKS_LIMIT,
+                                );
+                            }
+                            Ok(_) => {}
+                            Err(e) => {
+                                errors.push(format!("fallback radio {radio_id}: {e}"));
+                                last_err = Some(e);
+                            }
+                        }
+                    }
+                }
+                Err(e) => {
+                    errors.push(format!("genre {genre_id} radios: {e}"));
+                    last_err = Some(e);
+                }
+            }
+        }
+
+        if tracks.is_empty() {
+            for &pid in spec.editorial_playlists {
+                match self.get_playlist_details(pid).await {
+                    Ok(pl) if !pl.tracks.is_empty() => {
+                        append_unique_tracks(
+                            &mut tracks,
+                            &mut seen_ids,
+                            &mut seen_keys,
+                            pl.tracks,
+                            GENRE_TRACKS_LIMIT,
+                        );
+                        break;
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        errors.push(format!("fallback playlist {pid}: {e}"));
+                        last_err = Some(e);
+                    }
+                }
+            }
+        }
+
+        if !tracks.is_empty() {
+            errors.clear();
+        }
+        (tracks, errors, last_err)
+    }
+
+    async fn fetch_genre_playlists(
+        &self,
+        genre_id: u32,
+        spec: &GenreSpec,
+    ) -> (Vec<CatalogPlaylistSummary>, Vec<String>, Option<StaveError>) {
+        let mut errors = Vec::new();
+        let mut last_err: Option<StaveError> = None;
+        let seed_set: HashSet<&str> = spec.editorial_playlists.iter().copied().collect();
+
+        let mut chart_ids = vec![genre_id];
+        for &cid in spec.extra_charts {
+            if !chart_ids.contains(&cid) {
+                chart_ids.push(cid);
+            }
+        }
+
+        let mut candidates = Vec::new();
+        let mut seen_ids = HashSet::new();
+
+        for cid in chart_ids {
+            match self.get_genre_chart_playlists(cid, 16).await {
+                Ok(list) => {
+                    for pl in list {
+                        if seen_ids.insert(pl.id.clone()) {
+                            candidates.push(pl);
+                        }
+                    }
+                }
+                Err(e) => {
+                    errors.push(format!("chart/{cid}/playlists: {e}"));
+                    last_err = Some(e);
+                }
+            }
+        }
+
+        for &editor_id in spec.editors {
+            match self.get_user_playlists(editor_id, 12).await {
+                Ok(list) => {
+                    for pl in list {
+                        if seen_ids.insert(pl.id.clone()) {
+                            candidates.push(pl);
+                        }
+                    }
+                }
+                Err(e) => {
+                    errors.push(format!("user/{editor_id}/playlists: {e}"));
+                    last_err = Some(e);
+                }
+            }
+        }
+
+        let editorial: Vec<CatalogPlaylistSummary> = candidates
+            .into_iter()
+            .filter(|pl| {
+                let is_seed = seed_set.contains(pl.id.as_str());
+                let is_deezer = pl.creator.to_lowercase().contains("deezer");
+                (is_seed || is_deezer) && (is_seed || pl.track_count >= GENRE_PLAYLISTS_MIN_TRACKS)
+            })
+            .collect();
+
+        let mut non_seasonal = Vec::new();
+        let mut seasonal = Vec::new();
+        for pl in editorial {
+            if is_seasonal_playlist_title(&pl.title) {
+                seasonal.push(pl);
+            } else {
+                non_seasonal.push(pl);
+            }
+        }
+
+        let mut selected: Vec<CatalogPlaylistSummary> = Vec::new();
+        let mut selected_ids = HashSet::new();
+
+        // Seeded editorial playlists first in declared order when already present.
+        for &seed_id in spec.editorial_playlists {
+            if let Some(pl) = non_seasonal.iter().find(|p| p.id == seed_id) {
+                if selected_ids.insert(pl.id.clone()) {
+                    selected.push(pl.clone());
+                }
+            }
+        }
+
+        // If fewer than 4 non-seasonal playlists remain, fetch up to 3 missing seed summaries.
+        if selected.len() + non_seasonal.iter().filter(|p| !selected_ids.contains(&p.id)).count()
+            < GENRE_PLAYLISTS_MIN_NON_SEASONAL
+        {
+            let mut seed_fetches = 0usize;
+            for &seed_id in spec.editorial_playlists {
+                if selected_ids.contains(seed_id) || seed_fetches >= 3 {
+                    continue;
+                }
+                seed_fetches += 1;
+                match self.get_playlist_summary(seed_id).await {
+                    Ok(summary) => {
+                        if selected_ids.insert(summary.id.clone()) {
+                            selected.push(summary);
+                        }
+                    }
+                    Err(e) => {
+                        errors.push(format!("seed playlist {seed_id}: {e}"));
+                        last_err = Some(e);
+                    }
+                }
+            }
+        }
+
+        for pl in non_seasonal {
+            if selected.len() >= GENRE_PLAYLISTS_LIMIT {
+                break;
+            }
+            if selected_ids.insert(pl.id.clone()) {
+                selected.push(pl);
+            }
+        }
+
+        if selected.len() < GENRE_PLAYLISTS_MIN_NON_SEASONAL {
+            for pl in seasonal {
+                if selected.len() >= GENRE_PLAYLISTS_MIN_NON_SEASONAL {
+                    break;
+                }
+                if selected_ids.insert(pl.id.clone()) {
+                    selected.push(pl);
+                }
+            }
+        }
+
+        selected.truncate(GENRE_PLAYLISTS_LIMIT);
+        if !selected.is_empty() {
+            errors.clear();
+        }
+        (selected, errors, last_err)
+    }
+
+    async fn fetch_genre_albums(
+        &self,
+        genre_id: u32,
+    ) -> (Vec<Album>, Vec<String>, Option<StaveError>) {
+        let (sel_res, chart_res) = tokio::join!(
+            self.get_editorial_selection_albums(genre_id, 12),
+            self.get_chart_albums(genre_id, 12),
+        );
+
+        let mut errors = Vec::new();
+        let mut last_err: Option<StaveError> = None;
+        let mut with_cover = Vec::new();
+        let mut without_cover = Vec::new();
+        let mut seen_ids = HashSet::new();
+
+        for (label, res) in [("editorial selection", sel_res), ("chart albums", chart_res)] {
+            match res {
+                Ok(list) => {
+                    for album in list {
+                        if !seen_ids.insert(album.id.clone()) {
+                            continue;
+                        }
+                        if album.cover_url.trim().is_empty() {
+                            without_cover.push(album);
+                        } else {
+                            with_cover.push(album);
+                        }
+                    }
+                }
+                Err(e) => {
+                    errors.push(format!("{label}: {e}"));
+                    last_err = Some(e);
+                }
+            }
+        }
+
+        with_cover.extend(without_cover);
+        with_cover.truncate(GENRE_ALBUMS_LIMIT);
+        (with_cover, errors, last_err)
+    }
+
+    pub async fn get_genre_overview(&self, genre: GenreId) -> StaveResult<GenreOverview> {
+        let spec = genre_spec(genre);
+        let Some(genre_id) = spec.genre_id else {
+            return self.fetch_italian_genre_overview(spec).await;
+        };
+
+        let (
+            (tracks, track_errs, track_last_err),
+            (playlists, playlist_errs, playlist_last_err),
+            (albums, album_errs, album_last_err),
+        ) = tokio::join!(
+            self.fetch_genre_tracks(genre_id, &spec),
+            self.fetch_genre_playlists(genre_id, &spec),
+            self.fetch_genre_albums(genre_id),
+        );
+
+        let mut errors = Vec::new();
+        errors.extend(track_errs);
+        errors.extend(playlist_errs);
+        errors.extend(album_errs);
+
+        if tracks.is_empty() && playlists.is_empty() && albums.is_empty() {
+            return Err(track_last_err
+                .or(playlist_last_err)
+                .or(album_last_err)
+                .unwrap_or_else(|| {
+                    StaveError::NotFound(format!("no content found for genre {}", genre.as_slug()))
+                }));
+        }
+
+        Ok(GenreOverview {
+            genre_id: genre.as_slug().to_string(),
+            tracks,
+            playlists,
+            albums,
+            fetched_at_ms: now_epoch_ms(),
+            from_cache: false,
+            is_stale_offline: false,
+            partial_error: join_partial_errors(errors),
+        })
     }
 }
 
@@ -2360,5 +3242,280 @@ mod tests {
                 format!("https://img.example/artist_{idx}_600x600bb.jpg")
             );
         }
+    }
+
+    #[test]
+    fn test_genre_id_slug_roundtrip_all_12_and_invalid() {
+        let expected_slugs = [
+            "pop",
+            "hip_hop",
+            "italian",
+            "electronic",
+            "rock",
+            "rnb",
+            "indie",
+            "jazz",
+            "classical",
+            "metal",
+            "latin",
+            "soul_funk",
+        ];
+        assert_eq!(GenreId::ALL.len(), 12);
+        for (genre, slug) in GenreId::ALL.iter().zip(expected_slugs.iter()) {
+            assert_eq!(genre.as_slug(), *slug);
+            assert_eq!(GenreId::from_slug(slug), Some(*genre));
+            assert_eq!(GenreId::from_slug(&format!("  {}  ", slug.to_uppercase())), Some(*genre));
+        }
+        assert_eq!(GenreId::from_slug("unknown"), None);
+        assert_eq!(GenreId::from_slug(""), None);
+    }
+
+    #[tokio::test]
+    async fn test_get_genre_overview_native_filters_non_editorial_and_seasonal_playlists() {
+        let server = TestHttpServer::start(|req| {
+            let t = req.target.as_str();
+            if t.starts_with("/radio/30991/tracks") {
+                let tracks: Vec<Value> = (1..=22)
+                    .map(|i| {
+                        json!({
+                            "id": 1000 + i,
+                            "title": format!("Rap Track {i}"),
+                            "duration": 190,
+                            "artist": { "id": 10 + i, "name": format!("MC {i}") },
+                            "album": { "id": 200 + i, "title": format!("Alb {i}"), "cover_xl": format!("https://cdn/c{i}.jpg") }
+                        })
+                    })
+                    .collect();
+                MockResponse::json(200, json!({ "data": tracks }).to_string())
+            } else if t.starts_with("/chart/116/playlists") {
+                MockResponse::json(
+                    200,
+                    json!({
+                        "data": [
+                            { "id": 111, "title": "User Spam", "nb_tracks": 100, "user": { "name": "random_user" } },
+                            { "id": 222, "title": "Christmas Hip Hop Hits", "nb_tracks": 45, "user": { "name": "Ayoub - Deezer Rap Editor" } },
+                            { "id": 333, "title": "Tiny Editorial", "nb_tracks": 5, "user": { "name": "Ayoub - Deezer Rap Editor" } },
+                            { "id": 1724212365, "title": "'90s Rap", "nb_tracks": 50, "user": { "name": "Ayoub - Deezer Rap Editor" } },
+                            { "id": 444, "title": "Rap Workout", "nb_tracks": 80, "user": { "name": "Ayoub - Deezer Rap Editor" } },
+                            { "id": 555, "title": "Boom Bap", "nb_tracks": 60, "user": { "name": "Ayoub - Deezer Rap Editor" } },
+                            { "id": 666, "title": "Modern Bars", "nb_tracks": 70, "user": { "name": "Ayoub - Deezer Rap Editor" } }
+                        ]
+                    })
+                    .to_string(),
+                )
+            } else if t.starts_with("/user/917475151/playlists") {
+                MockResponse::json(200, json!({ "data": [] }).to_string())
+            } else if t.starts_with("/editorial/116/selection") {
+                MockResponse::json(
+                    200,
+                    json!({
+                        "data": [
+                            { "id": 9001, "title": "Classic LP", "record_type": "album", "cover_xl": "https://cdn/lp1.jpg", "artist": { "name": "Rapper" } },
+                            { "id": 9002, "title": "Hits Compilation", "record_type": "compilation", "cover_xl": "https://cdn/comp.jpg", "artist": { "name": "VA" } }
+                        ]
+                    })
+                    .to_string(),
+                )
+            } else if t.starts_with("/chart/116/albums") {
+                MockResponse::json(
+                    200,
+                    json!({
+                        "data": [
+                            { "id": 9001, "title": "Classic LP", "record_type": "album", "cover_xl": "https://cdn/lp1.jpg", "artist": { "name": "Rapper" } },
+                            { "id": 9003, "title": "Fresh EP", "record_type": "ep", "cover_xl": "https://cdn/ep.jpg", "artist": { "name": "Producer" } }
+                        ]
+                    })
+                    .to_string(),
+                )
+            } else {
+                MockResponse::json(404, "{}")
+            }
+        })
+        .await;
+
+        let client = test_client(server.base_url(), server.base_url());
+        let overview = client
+            .get_genre_overview(GenreId::HipHop)
+            .await
+            .expect("hip hop overview ok");
+
+        assert_eq!(overview.genre_id, "hip_hop");
+        assert_eq!(overview.tracks.len(), 22);
+        assert!(overview.partial_error.is_none());
+        assert!(!overview.from_cache);
+        assert!(!overview.is_stale_offline);
+        assert!(overview.fetched_at_ms > 0);
+
+        let pl_ids: Vec<&str> = overview.playlists.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(pl_ids[0], "1724212365", "seed playlist should be prioritized first");
+        assert!(!pl_ids.contains(&"111"), "non-editorial user playlist must be excluded");
+        assert!(!pl_ids.contains(&"222"), "seasonal playlist must be excluded when >=4 remain");
+        assert!(!pl_ids.contains(&"333"), "tiny playlist (<15 tracks) must be excluded");
+        assert_eq!(pl_ids.len(), 4);
+
+        let alb_ids: Vec<&str> = overview.albums.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(alb_ids, vec!["9001", "9003"], "compilations and duplicates must be filtered");
+
+        assert!(
+            !server
+                .requests()
+                .iter()
+                .any(|r| r.target.contains("/artists")),
+            "must never call broken Deezer /genre/artists or /chart/artists endpoints"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_get_genre_overview_radio_fallback_and_partial_degradation() {
+        let server = TestHttpServer::start(|req| {
+            let t = req.target.as_str();
+            if t.starts_with("/radio/30901/tracks") || t.starts_with("/radio/42222/tracks") {
+                MockResponse::text(503, "radio down")
+            } else if t.starts_with("/genre/464/radios") {
+                MockResponse::json(200, json!({ "data": [{ "id": 77777, "title": "Metal Alt" }] }).to_string())
+            } else if t.starts_with("/radio/77777/tracks") {
+                MockResponse::json(
+                    200,
+                    json!({
+                        "data": [
+                            { "id": 501, "title": "Riff", "duration": 240, "artist": { "id": 1, "name": "Band" }, "album": { "id": 2, "title": "LP", "cover_xl": "https://cdn/m.jpg" } }
+                        ]
+                    })
+                    .to_string(),
+                )
+            } else if t.starts_with("/chart/464/playlists") {
+                MockResponse::json(
+                    200,
+                    json!({
+                        "data": [
+                            { "id": 2655390504u64, "title": "Metal Essentials", "nb_tracks": 100, "user": { "name": "Rod - Deezer Metal Editor" } }
+                        ]
+                    })
+                    .to_string(),
+                )
+            } else if t.starts_with("/user/577457871/playlists") {
+                MockResponse::json(200, json!({ "data": [] }).to_string())
+            } else if t.starts_with("/playlist/1050179021") {
+                MockResponse::json(
+                    200,
+                    json!({ "id": 1050179021, "title": "Metal Radar", "nb_tracks": 150, "creator": { "name": "Rod - Deezer Metal Editor" } }).to_string(),
+                )
+            } else if t.starts_with("/editorial/464/selection") || t.starts_with("/chart/464/albums") {
+                MockResponse::text(503, "albums down")
+            } else {
+                MockResponse::json(404, "{}")
+            }
+        })
+        .await;
+
+        let client = test_client(server.base_url(), server.base_url());
+        let overview = client
+            .get_genre_overview(GenreId::Metal)
+            .await
+            .expect("partial degradation must still return Ok");
+
+        assert_eq!(overview.genre_id, "metal");
+        assert_eq!(overview.tracks.len(), 1);
+        assert_eq!(overview.tracks[0].title, "Riff");
+        assert!(!overview.playlists.is_empty());
+        assert!(overview.albums.is_empty());
+        assert!(overview.partial_error.is_some(), "failed album fetches should populate partial_error");
+    }
+
+    #[tokio::test]
+    async fn test_get_genre_overview_italian_bundle_interleave_and_top_italy_fallback() {
+        // Case A: bundle interleaves tracks across playlists
+        let bundle_server = TestHttpServer::start(|req| {
+            let t = req.target.as_str();
+            if t.starts_with("/playlist/6911975164") {
+                MockResponse::json(
+                    200,
+                    json!({
+                        "id": 6911975164u64,
+                        "title": "Ti Amo Italia",
+                        "tracks": {
+                            "data": [
+                                { "id": 1, "title": "Via con me", "artist": { "id": 10, "name": "Paolo Conte" }, "album": { "id": 100, "title": "A1", "cover_xl": "https://cdn/1.jpg" } },
+                                { "id": 2, "title": "Ti amo", "artist": { "id": 11, "name": "Umberto Tozzi" }, "album": { "id": 101, "title": "A2", "cover_xl": "https://cdn/2.jpg" } }
+                            ]
+                        }
+                    })
+                    .to_string(),
+                )
+            } else if t.starts_with("/playlist/1931998962") {
+                MockResponse::json(
+                    200,
+                    json!({
+                        "id": 1931998962u64,
+                        "title": "Cantautori Italiani",
+                        "tracks": {
+                            "data": [
+                                { "id": 3, "title": "E Ti Vengo A Cercare", "artist": { "id": 12, "name": "Franco Battiato" }, "album": { "id": 102, "title": "A3", "cover_xl": "https://cdn/3.jpg" } }
+                            ]
+                        }
+                    })
+                    .to_string(),
+                )
+            } else if t.starts_with("/playlist/1116187241") {
+                MockResponse::json(
+                    200,
+                    json!({ "id": 1116187241u64, "title": "Top Italy", "nb_tracks": 100 }).to_string(),
+                )
+            } else {
+                MockResponse::text(503, "down")
+            }
+        })
+        .await;
+
+        let client = test_client(bundle_server.base_url(), bundle_server.base_url());
+        let ov = client
+            .get_genre_overview(GenreId::Italian)
+            .await
+            .expect("italian bundle ok");
+        let titles: Vec<&str> = ov.tracks.iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(titles, vec!["Via con me", "E Ti Vengo A Cercare", "Ti amo"]);
+        assert!(ov.partial_error.is_some());
+        assert_eq!(ov.albums.len(), 3);
+
+        // Case B: all bundle + radio fail -> falls back to Top Italy (1116187241)
+        let fallback_server = TestHttpServer::start(|req| {
+            if req.target.starts_with("/playlist/1116187241") {
+                MockResponse::json(
+                    200,
+                    json!({
+                        "id": 1116187241u64,
+                        "title": "Top Italy",
+                        "tracks": {
+                            "data": [
+                                { "id": 77, "title": "Fallback Hit", "artist": { "id": 7, "name": "Star" }, "album": { "id": 70, "title": "F", "cover_xl": "https://cdn/f.jpg" } }
+                            ]
+                        }
+                    })
+                    .to_string(),
+                )
+            } else {
+                MockResponse::text(503, "down")
+            }
+        })
+        .await;
+
+        let fb_client = test_client(fallback_server.base_url(), fallback_server.base_url());
+        let fb = fb_client
+            .get_genre_overview(GenreId::Italian)
+            .await
+            .expect("italian Top Italy fallback ok");
+        assert_eq!(fb.tracks.len(), 1);
+        assert_eq!(fb.tracks[0].title, "Fallback Hit");
+    }
+
+    #[tokio::test]
+    async fn test_get_genre_overview_total_outage_returns_err() {
+        let server = TestHttpServer::start(|_| MockResponse::text(503, "down")).await;
+        let client = test_client(server.base_url(), server.base_url());
+        let err = client
+            .get_genre_overview(GenreId::Jazz)
+            .await
+            .expect_err("total outage must return Err");
+        assert!(matches!(err, StaveError::Network(_)));
     }
 }

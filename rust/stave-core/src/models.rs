@@ -118,6 +118,99 @@ impl Default for Playlist {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GenreId {
+    Pop,
+    HipHop,
+    Italian,
+    Electronic,
+    Rock,
+    Rnb,
+    Indie,
+    Jazz,
+    Classical,
+    Metal,
+    Latin,
+    SoulFunk,
+}
+
+impl GenreId {
+    pub const ALL: [GenreId; 12] = [
+        GenreId::Pop,
+        GenreId::HipHop,
+        GenreId::Italian,
+        GenreId::Electronic,
+        GenreId::Rock,
+        GenreId::Rnb,
+        GenreId::Indie,
+        GenreId::Jazz,
+        GenreId::Classical,
+        GenreId::Metal,
+        GenreId::Latin,
+        GenreId::SoulFunk,
+    ];
+
+    pub fn as_slug(self) -> &'static str {
+        match self {
+            GenreId::Pop => "pop",
+            GenreId::HipHop => "hip_hop",
+            GenreId::Italian => "italian",
+            GenreId::Electronic => "electronic",
+            GenreId::Rock => "rock",
+            GenreId::Rnb => "rnb",
+            GenreId::Indie => "indie",
+            GenreId::Jazz => "jazz",
+            GenreId::Classical => "classical",
+            GenreId::Metal => "metal",
+            GenreId::Latin => "latin",
+            GenreId::SoulFunk => "soul_funk",
+        }
+    }
+
+    pub fn from_slug(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "pop" => Some(GenreId::Pop),
+            "hip_hop" => Some(GenreId::HipHop),
+            "italian" => Some(GenreId::Italian),
+            "electronic" => Some(GenreId::Electronic),
+            "rock" => Some(GenreId::Rock),
+            "rnb" => Some(GenreId::Rnb),
+            "indie" => Some(GenreId::Indie),
+            "jazz" => Some(GenreId::Jazz),
+            "classical" => Some(GenreId::Classical),
+            "metal" => Some(GenreId::Metal),
+            "latin" => Some(GenreId::Latin),
+            "soul_funk" => Some(GenreId::SoulFunk),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CatalogPlaylistSummary {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub cover_url: String,
+    pub creator: String,
+    pub track_count: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GenreOverview {
+    pub genre_id: String,
+    pub tracks: Vec<Track>,
+    pub playlists: Vec<CatalogPlaylistSummary>,
+    pub albums: Vec<Album>,
+    pub fetched_at_ms: i64,
+    pub from_cache: bool,
+    pub is_stale_offline: bool,
+    pub partial_error: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct CuratedPlaylist {
