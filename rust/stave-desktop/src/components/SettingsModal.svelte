@@ -70,6 +70,7 @@
     onExportBackup: () => void;
     onImportBackup: (mode: BackupImportMode) => void;
     onImportPlaylistFile: () => void;
+    onOpenUrlImport?: () => void;
     onRefreshDiagnostics: () => void;
     onTrigger403Test: () => void;
   }
@@ -126,6 +127,7 @@
     onExportBackup,
     onImportBackup,
     onImportPlaylistFile,
+    onOpenUrlImport,
     onRefreshDiagnostics,
     onTrigger403Test,
   }: Props = $props();
@@ -684,6 +686,18 @@
         >
           {importingPlaylist ? t('settings.backup.importing') : t('settings.backup.importPlaylist')}
         </button>
+        {#if onOpenUrlImport}
+          <button
+            type="button"
+            class="secondary-btn"
+            onclick={() => {
+              onClose();
+              onOpenUrlImport();
+            }}
+          >
+            {t('settings.backup.importFromUrl')}
+          </button>
+        {/if}
       </div>
 
       <div class="backup-restore-box">

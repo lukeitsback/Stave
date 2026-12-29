@@ -247,6 +247,7 @@ export const en = {
   'settings.backup.exportZip': 'Export ZIP backup',
   'settings.backup.importing': 'Importing...',
   'settings.backup.importPlaylist': 'Import playlist (CSV/TXT/M3U)',
+  'settings.backup.importFromUrl': 'Import from link (Spotify/Apple Music)',
   'settings.backup.restoreModeLegend': 'Backup restore mode',
   'settings.backup.mergeName': 'Merge',
   'settings.backup.mergeNote': 'Set union: deletions do not propagate',
@@ -431,6 +432,8 @@ export const en = {
   'toast.playlistCoverUpdated': 'Playlist cover updated.',
   'toast.playlistCoverRemoved': 'Custom cover removed.',
   'toast.playlistExportedM3u': 'Playlist exported to M3U8.',
+  'toast.urlPlaylistImported':
+    'Playlist "{title}" imported ({matched} matched, {fallback} fallback).',
   'toast.gpuRestartRequired':
     'Restart Stave to apply the GPU compositing change.',
   'toast.gpuUpdated': 'GPU compositing setting updated.',
@@ -619,9 +622,49 @@ export const en = {
   'library.removeTrackFromPlaylistTitle': 'Remove from playlist',
   'library.yourPlaylists': 'Your Playlists',
   'library.importFile': 'Import CSV/TXT/M3U',
+  'library.importFromUrl': 'Import from link',
   'library.newPlaylist': 'New playlist',
   'library.noPlaylistsTitle': 'No playlists created',
-  'library.noPlaylistsSub': 'Create a playlist from scratch or import a CSV, TXT, or M3U file.',
+  'library.noPlaylistsSub': 'Create a playlist from scratch or import from a link (Spotify, Apple Music, Deezer, YouTube) or a CSV/TXT/M3U file.',
+
+  // PlaylistUrlImportModal
+  'urlImport.title': 'Import playlist from link',
+  'urlImport.subtitle':
+    'Paste a public playlist link from Spotify, Apple Music, Deezer, or YouTube.',
+  'urlImport.closeAria': 'Close link import dialog',
+  'urlImport.urlLabel': 'Playlist URL',
+  'urlImport.urlPlaceholder': 'https://open.spotify.com/playlist/...',
+  'urlImport.paste': 'Paste',
+  'urlImport.analyze': 'Analyze link',
+  'urlImport.analyzing': 'Analyzing...',
+  'urlImport.publicOnlyNote':
+    'Public playlists only. Tracks are matched against the catalog with fallback to original metadata.',
+  'urlImport.platform.spotify': 'Spotify',
+  'urlImport.platform.appleMusic': 'Apple Music',
+  'urlImport.platform.deezer': 'Deezer',
+  'urlImport.platform.youtube': 'YouTube',
+  'urlImport.previewHeading': 'Track preview',
+  'urlImport.customTitleLabel': 'Playlist title',
+  'urlImport.customTitlePlaceholder': 'Name in your Library',
+  'urlImport.changeLink': 'Change link',
+  'urlImport.importing': 'Importing...',
+  'urlImport.importBtn': 'Import playlist',
+  'urlImport.truncatedCap':
+    'Large playlist: import capped at the first {shown} of {total} tracks.',
+  'urlImport.truncatedCapUnknown':
+    'Large playlist: import capped at the first {shown} tracks.',
+  'urlImport.truncatedSpotifyEmbed':
+    'Spotify returned the quick preview (up to {shown} tracks).',
+  'urlImport.truncatedAppleSsr':
+    'Apple Music publicly exposes only the first page ({shown} tracks).',
+  'urlImport.previewMoreTracks': '+{count} more tracks',
+  'urlImport.successTitle': 'Playlist "{title}" imported',
+  'urlImport.successSummary':
+    '{total} tracks · {matched} matched · {fallback} fallback',
+  'urlImport.openPlaylist': 'Open in Library',
+  'urlImport.errorAnalyze': 'Unable to analyze this link.',
+  'urlImport.errorImport': 'Unable to import this playlist.',
+  'urlImport.errorClipboard': 'Unable to read clipboard.',
   'library.savedAlbums': 'Saved Albums',
   'library.noAlbumsTitle': 'No saved albums',
   'library.noAlbumsSub':

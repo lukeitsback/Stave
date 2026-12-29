@@ -219,6 +219,33 @@ export interface PlaylistImportSummary {
   fallbackImported: number;
 }
 
+export type PlaylistUrlPlatform = 'spotify' | 'appleMusic' | 'deezer' | 'youtube';
+
+export interface PlaylistUrlTrack {
+  sourceId: string;
+  title: string;
+  artist: string;
+  album: string;
+  durationSeconds: number;
+  coverUrl: string;
+  youtubeVideoId: string | null;
+  deezerTrackId: string | null;
+  deezerAlbumId: string | null;
+  deezerArtistId: string | null;
+}
+
+export interface PlaylistUrlPreview {
+  platform: PlaylistUrlPlatform | null;
+  sourceUrl: string;
+  title: string;
+  coverUrl: string;
+  trackCount: number;
+  totalAvailable: number | null;
+  truncated: boolean;
+  truncationReason: string | null;
+  tracks: PlaylistUrlTrack[];
+}
+
 export interface PartyTrack {
   id: string;
   title: string;

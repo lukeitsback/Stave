@@ -60,6 +60,7 @@
     onRemoveFromPlaylist: (playlistId: string, trackId: string) => Promise<void>;
     onReorderPlaylistTrack: (playlistId: string, trackId: string, toIndex: number) => Promise<void>;
     onImportPlaylistFile: () => void;
+    onOpenUrlImport?: () => void;
     onAddLocalFolder: () => void;
     onRescanLocalFolders: () => void;
     onRemoveLocalFolder: (folderId: number) => void;
@@ -109,6 +110,7 @@
     onRemoveFromPlaylist,
     onReorderPlaylistTrack,
     onImportPlaylistFile,
+    onOpenUrlImport,
     onAddLocalFolder,
     onRescanLocalFolders,
     onRemoveLocalFolder,
@@ -1129,6 +1131,15 @@
         <div class="section-toolbar">
           <h2 class="sub-heading">{t('library.yourPlaylists')}</h2>
           <div class="toolbar-actions">
+            {#if onOpenUrlImport}
+              <button
+                type="button"
+                class="secondary-btn"
+                onclick={onOpenUrlImport}
+              >
+                {t('library.importFromUrl')}
+              </button>
+            {/if}
             <button
               type="button"
               class="secondary-btn"
@@ -1147,9 +1158,16 @@
           <div class="empty-box">
             <p class="empty-title">{t('library.noPlaylistsTitle')}</p>
             <p class="empty-sub">{t('library.noPlaylistsSub')}</p>
-            <button type="button" class="primary-btn" onclick={openCreateDialog}>
-              {t('library.newPlaylist')}
-            </button>
+            <div class="toolbar-actions">
+              {#if onOpenUrlImport}
+                <button type="button" class="secondary-btn" onclick={onOpenUrlImport}>
+                  {t('library.importFromUrl')}
+                </button>
+              {/if}
+              <button type="button" class="primary-btn" onclick={openCreateDialog}>
+                {t('library.newPlaylist')}
+              </button>
+            </div>
           </div>
         {:else}
           <div class="playlist-grid">

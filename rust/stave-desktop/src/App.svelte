@@ -13,6 +13,7 @@
   import PartyView from './components/PartyView.svelte';
   import PlayerBar from './components/PlayerBar.svelte';
   import PlaylistPickerModal from './components/PlaylistPickerModal.svelte';
+  import PlaylistUrlImportModal from './components/PlaylistUrlImportModal.svelte';
   import QueuePanel from './components/QueuePanel.svelte';
   import SearchView from './components/SearchView.svelte';
   import SettingsModal from './components/SettingsModal.svelte';
@@ -43,6 +44,8 @@
     getRecentSearches,
     getUiResumeState,
     getYouTubeAuthStatus,
+    importPlaylistFromPreview,
+    inspectPlaylistUrl,
     listActiveDownloads,
     listDownloadedTracks,
     onDownloadProgress,
@@ -257,6 +260,7 @@
     navigate: (view: AppView, tab?: LibraryTab) => void;
     openGenre: (genreId: GenreId) => Promise<void>;
     openCatalogPlaylist: (playlistId: string) => Promise<void>;
+    openUrlImport: () => void;
     getLibraryState: () => StaveE2ELibraryState;
     toggleLikeCurrent: () => Promise<boolean>;
     createPlaylist: (title: string, description?: string) => Promise<SanitizedPlaylist>;
@@ -336,9 +340,10 @@
   let playlistImportSummary: PlaylistImportSummary | null = $state(null);
   let playlistImportError: string | null = $state(null);
 
-  // Playlist picker modal state
+  // Playlist picker & URL import modal state
   let pickerTrack: Track | null = $state(null);
   let pickerOpen = $state(false);
+  let urlImportOpen = $state(false);
 
   // Search & drilldown state
   let query = $state('');
@@ -2052,6 +2057,9 @@
             trackCount: 0,
           });
         },
+        openUrlImport(): void {
+          urlImportOpen = true;
+        },
         getLibraryState(): StaveE2ELibraryState {
           return {
             likedCount: likedTracks.length,
@@ -2470,6 +2478,7 @@
           await handleReorderPlaylistTrack(playlistId, trackId, toIndex);
         }}
         onImportPlaylistFile={() => void handleImportPlaylistFile()}
+        onOpenUrlImport={() => (urlImportOpen = true)}
         onAddLocalFolder={() => void handleAddLocalFolder()}
         onRescanLocalFolders={() => void handleRescanLocalFolders().catch(() => {})}
         onRemoveLocalFolder={(folderId) => void handleRemoveLocalFolder(folderId)}
@@ -2720,6 +2729,7 @@
     onExportBackup={() => void handleExportBackup()}
     onImportBackup={(mode) => void handleImportBackup(mode)}
     onImportPlaylistFile={() => void handleImportPlaylistFile()}
+    onOpenUrlImport={() => (urlImportOpen = true)}
     onRefreshDiagnostics={() => void refreshDiagnostics().catch(() => {})}
     onTrigger403Test={() => void handleTrigger403Test()}
   />
@@ -2736,6 +2746,27 @@
     }}
     onAddTrack={handleAddTrackToPlaylist}
     onCreateAndAdd={handleCreateAndAddTrack}
+  />
+{/if}
+
+{#if urlImportOpen}
+  <PlaylistUrlImportModal
+    open={urlImportOpen}
+    onClose={() => (urlImportOpen = false)}
+    onInspectUrl={(url) => inspectPlaylistUrl(url)}
+    onImportPreview={async (preview, customTitle) => {
+      const res = await importPlaylistFromPreview(preview, customTitle);
+      await refreshLibrary();
+      showStatusToast(
+        t('toast.urlPlaylistImported', {
+          title: res.title,
+          matched: res.matchedCatalog,
+          fallback: res.fallbackImported,
+        }),
+      );
+      return res;
+    }}
+    onOpenPlaylists={() => handleNavigate('library', 'playlists')}
   />
 {/if}
 

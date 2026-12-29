@@ -31,6 +31,7 @@ import type {
   PlaybackTick,
   Playlist,
   PlaylistImportSummary,
+  PlaylistUrlPreview,
   ProxyDiagnosticsSnapshot,
   SleepTimerMode,
   SmtcEvent,
@@ -260,6 +261,20 @@ export function pickAndImportPlaylistFile(
 ): Promise<PlaylistImportSummary | null> {
   return invoke<PlaylistImportSummary | null>('pick_and_import_playlist_file', {
     playlistTitle,
+  });
+}
+
+export function inspectPlaylistUrl(url: string): Promise<PlaylistUrlPreview> {
+  return invoke<PlaylistUrlPreview>('inspect_playlist_url', { url });
+}
+
+export function importPlaylistFromPreview(
+  preview: PlaylistUrlPreview,
+  customTitle: string | null = null,
+): Promise<PlaylistImportSummary> {
+  return invoke<PlaylistImportSummary>('import_playlist_from_preview', {
+    preview,
+    customTitle,
   });
 }
 
