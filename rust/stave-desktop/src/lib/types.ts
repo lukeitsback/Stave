@@ -70,6 +70,40 @@ export interface CatalogSearchResult {
   artists: Artist[];
 }
 
+export type GenreId =
+  | 'pop'
+  | 'hip_hop'
+  | 'italian'
+  | 'electronic'
+  | 'rock'
+  | 'rnb'
+  | 'indie'
+  | 'jazz'
+  | 'classical'
+  | 'metal'
+  | 'latin'
+  | 'soul_funk';
+
+export interface CatalogPlaylistSummary {
+  id: string;
+  title: string;
+  description: string;
+  coverUrl: string;
+  creator: string;
+  trackCount: number;
+}
+
+export interface GenreOverview {
+  genreId: GenreId;
+  tracks: Track[];
+  playlists: CatalogPlaylistSummary[];
+  albums: Album[];
+  fetchedAtMs: number;
+  fromCache: boolean;
+  isStaleOffline: boolean;
+  partialError: string | null;
+}
+
 export type StreamSource = 'innerTube' | 'piped' | 'audius' | 'local';
 
 export interface ProxyDiagnosticsSnapshot {

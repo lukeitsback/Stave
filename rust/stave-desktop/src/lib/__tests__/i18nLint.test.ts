@@ -78,8 +78,6 @@ const ALLOWED_ITALIAN_LITERALS = new Set([
   'Artista sconosciuto',
   'Brano sconosciuto',
   "L'host ha terminato la sessione Party.",
-  'Italiana',
-  'Classica',
 ]);
 
 describe('i18n lint guard', () => {

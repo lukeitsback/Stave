@@ -15,6 +15,8 @@ import type {
   DesktopYouTubeAuthStatus,
   DownloadProgressEvent,
   DownloadedTrackEntry,
+  GenreId,
+  GenreOverview,
   GpuCompositingSettingStatus,
   HomeFeed,
   LibrarySnapshot,
@@ -50,6 +52,26 @@ export function searchCatalog(
   limit?: number,
 ): Promise<CatalogSearchResult> {
   return invoke<CatalogSearchResult>('search_catalog', { query, limit });
+}
+
+export function getGenreOverview(
+  genreId: GenreId,
+  forceRefresh = false,
+): Promise<GenreOverview> {
+  return invoke<GenreOverview>('get_genre_overview', {
+    genreId,
+    forceRefresh,
+  });
+}
+
+export function getCatalogPlaylist(
+  playlistId: string,
+  forceRefresh = false,
+): Promise<Playlist> {
+  return invoke<Playlist>('get_catalog_playlist', {
+    playlistId,
+    forceRefresh,
+  });
 }
 
 export function getAlbumTracks(albumId: string): Promise<Album> {

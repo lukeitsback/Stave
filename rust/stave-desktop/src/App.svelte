@@ -5,6 +5,7 @@
   import CatalogDetailView from './components/CatalogDetailView.svelte';
   import CommandPaletteModal from './components/CommandPaletteModal.svelte';
   import EqualizerModal from './components/EqualizerModal.svelte';
+  import GenreDetailView from './components/GenreDetailView.svelte';
   import HomeView from './components/HomeView.svelte';
   import LibraryView from './components/LibraryView.svelte';
   import LyricsPanel from './components/LyricsPanel.svelte';
@@ -31,7 +32,9 @@
     downloadTrack,
     fetchTrackLyrics,
     getArtistDetails,
+    getCatalogPlaylist,
     getDailyMixes,
+    getGenreOverview,
     getGpuCompositingSetting,
     getHomeFeed,
     getLibrarySnapshot,
@@ -148,12 +151,15 @@
     AudioQuality,
     BackupImportMode,
     BackupImportSummary,
+    CatalogPlaylistSummary,
     CatalogSearchResult,
     DailyMix,
     DesktopSettings,
     DesktopUpdateInfo,
     DesktopYouTubeAuthStatus,
     DownloadedTrackEntry,
+    GenreId,
+    GenreOverview,
     GpuCompositingSettingStatus,
     HomeFeed,
     LibraryTab,
@@ -249,6 +255,8 @@
     trigger403Test: () => Promise<boolean>;
     getDiagnostics: () => Promise<ProxyDiagnosticsSnapshot>;
     navigate: (view: AppView, tab?: LibraryTab) => void;
+    openGenre: (genreId: GenreId) => Promise<void>;
+    openCatalogPlaylist: (playlistId: string) => Promise<void>;
     getLibraryState: () => StaveE2ELibraryState;
     toggleLikeCurrent: () => Promise<boolean>;
     createPlaylist: (title: string, description?: string) => Promise<SanitizedPlaylist>;
@@ -305,11 +313,13 @@
   let localScanSummary: LocalScanSummary | null = $state(null);
   let localScanError: string | null = $state(null);
 
-  // Unified Album / Artist / Daily Mix detail stack
+  // Unified Album / Artist / Daily Mix / Genre / Editorial Playlist detail stack
   type DetailEntry =
     | { kind: 'album'; album: Album | null; loading: boolean; error: string | null }
     | { kind: 'artist'; details: ArtistDetails | null; loading: boolean; error: string | null }
-    | { kind: 'mix'; mix: DailyMix; loading: boolean; error: string | null };
+    | { kind: 'mix'; mix: DailyMix; loading: boolean; error: string | null }
+    | { kind: 'genre'; genreId: GenreId; overview: GenreOverview | null; loading: boolean; error: string | null }
+    | { kind: 'playlist'; playlist: Playlist | null; loading: boolean; error: string | null };
   let detailStack = $state<DetailEntry[]>([]);
   let detailSeq = 0;
   const activeDetail = $derived(
@@ -714,6 +724,116 @@
   function openDailyMixDetail(mix: DailyMix): void {
     detailSeq += 1;
     detailStack = [...detailStack, { kind: 'mix', mix, loading: false, error: null }];
+  }
+
+  async function openGenreDetail(
+    genreId: GenreId,
+    forceRefresh = false,
+  ): Promise<void> {
+    const seq = ++detailSeq;
+    const top = detailStack.length > 0 ? detailStack[detailStack.length - 1] : null;
+    const reuseTop = top?.kind === 'genre' && top.genreId === genreId;
+    const stackIdx = reuseTop ? detailStack.length - 1 : detailStack.length;
+
+    if (reuseTop && top.kind === 'genre') {
+      detailStack = detailStack.map((entry, idx) =>
+        idx === stackIdx
+          ? { kind: 'genre', genreId, overview: top.overview, loading: true, error: null }
+          : entry,
+      );
+    } else {
+      detailStack = [
+        ...detailStack,
+        { kind: 'genre', genreId, overview: null, loading: true, error: null },
+      ];
+    }
+
+    try {
+      const overview = await getGenreOverview(genreId, forceRefresh);
+      if (seq !== detailSeq || stackIdx >= detailStack.length) return;
+      detailStack = detailStack.map((entry, idx) =>
+        idx === stackIdx
+          ? { kind: 'genre', genreId, overview, loading: false, error: null }
+          : entry,
+      );
+    } catch (err) {
+      if (seq !== detailSeq || stackIdx >= detailStack.length) return;
+      const msg = formatErrorMessage(err, t('error.loadGenre'));
+      detailStack = detailStack.map((entry, idx) =>
+        idx === stackIdx
+          ? {
+              kind: 'genre',
+              genreId,
+              overview: entry.kind === 'genre' ? entry.overview : null,
+              loading: false,
+              error: msg,
+            }
+          : entry,
+      );
+    }
+  }
+
+  async function openCatalogPlaylistDetail(
+    summary: CatalogPlaylistSummary,
+  ): Promise<void> {
+    const cleanId = summary.id.trim();
+    if (!cleanId) return;
+
+    const initialPlaylist: Playlist = {
+      id: cleanId,
+      title: summary.title,
+      description: summary.description,
+      coverUrl: summary.coverUrl,
+      trackCount: summary.trackCount,
+      tracks: [],
+      customCoverUrl: null,
+      isPublic: true,
+      featuredArtists: '',
+      updatedAt: 0,
+    };
+
+    const seq = ++detailSeq;
+    const stackIdx = detailStack.length;
+    detailStack = [
+      ...detailStack,
+      { kind: 'playlist', playlist: initialPlaylist, loading: true, error: null },
+    ];
+
+    try {
+      const resolved = await getCatalogPlaylist(cleanId);
+      if (seq !== detailSeq || stackIdx >= detailStack.length) return;
+      detailStack = detailStack.map((entry, idx) =>
+        idx === stackIdx
+          ? { kind: 'playlist', playlist: resolved, loading: false, error: null }
+          : entry,
+      );
+    } catch (err) {
+      if (seq !== detailSeq || stackIdx >= detailStack.length) return;
+      const msg = formatErrorMessage(err, t('error.loadCatalogPlaylist'));
+      detailStack = detailStack.map((entry, idx) =>
+        idx === stackIdx
+          ? { kind: 'playlist', playlist: initialPlaylist, loading: false, error: msg }
+          : entry,
+      );
+      showStatusToast(t('toast.playlistNotFound'));
+    }
+  }
+
+  async function playCatalogPlaylist(
+    summary: CatalogPlaylistSummary,
+  ): Promise<void> {
+    const cleanId = summary.id.trim();
+    if (!cleanId) return;
+    try {
+      const resolved = await getCatalogPlaylist(cleanId);
+      if (resolved.tracks.length > 0) {
+        await handlePlayTrack(resolved.tracks[0], resolved.tracks);
+      } else {
+        showStatusToast(t('toast.playlistNotFound'));
+      }
+    } catch (err) {
+      showStatusToast(formatErrorMessage(err, t('error.loadCatalogPlaylist')));
+    }
   }
 
   async function openAlbumDetail(
@@ -1919,6 +2039,19 @@
         navigate(view: AppView, tab?: LibraryTab): void {
           handleNavigate(view, tab);
         },
+        async openGenre(genreId: GenreId): Promise<void> {
+          await openGenreDetail(genreId, false);
+        },
+        async openCatalogPlaylist(playlistId: string): Promise<void> {
+          await openCatalogPlaylistDetail({
+            id: playlistId,
+            title: '',
+            description: '',
+            coverUrl: '',
+            creator: '',
+            trackCount: 0,
+          });
+        },
         getLibraryState(): StaveE2ELibraryState {
           return {
             likedCount: likedTracks.length,
@@ -2056,12 +2189,46 @@
         </button>
       </div>
     {/if}
-    {#if activeDetail}
+    {#if activeDetail?.kind === 'genre'}
+      <GenreDetailView
+        genreId={activeDetail.genreId}
+        overview={activeDetail.overview}
+        loading={activeDetail.loading}
+        error={activeDetail.error}
+        likedIds={likedIdSet}
+        downloadedIds={downloadedIdSet}
+        {downloadingIds}
+        activeTrackId={currentTrack?.id ?? null}
+        {isPlaying}
+        onBack={handleDetailBack}
+        onRefresh={() => {
+          if (activeDetail?.kind === 'genre') {
+            void openGenreDetail(activeDetail.genreId, true);
+          }
+        }}
+        onPlayTrack={(track, list) => void handlePlayTrack(track, list)}
+        onPlayNext={handlePlayNext}
+        onAddToQueue={handleAddToQueue}
+        onStartRadio={(track) => void handleStartRadio(track)}
+        onToggleLike={(track) => void handleToggleLike(track)}
+        onOpenAddToPlaylist={handleOpenAddToPlaylist}
+        onDownloadTrack={(track) => void handleDownloadTrack(track)}
+        onRemoveDownload={(track) => void handleRemoveDownloadTrack(track.id)}
+        onAddToParty={partyAddTrackHandler}
+        onOpenPlaylist={(pl) => void openCatalogPlaylistDetail(pl)}
+        onPlayPlaylist={(pl) => void playCatalogPlaylist(pl)}
+        onOpenAlbum={(album) =>
+          void openAlbumDetail(album.id, album.title, album.artist, album)}
+        onOpenArtist={(artistId, artistName) =>
+          void openArtistDetail(artistId, artistName)}
+      />
+    {:else if activeDetail}
       <CatalogDetailView
         kind={activeDetail.kind}
         album={activeDetail.kind === 'album' ? activeDetail.album : null}
         artistDetails={activeDetail.kind === 'artist' ? activeDetail.details : null}
         mix={activeDetail.kind === 'mix' ? activeDetail.mix : null}
+        catalogPlaylist={activeDetail.kind === 'playlist' ? activeDetail.playlist : null}
         loading={activeDetail.loading}
         error={activeDetail.error}
         isAlbumSaved={
@@ -2093,6 +2260,7 @@
         onAddToParty={partyAddTrackHandler}
         onDownloadAlbum={(album) => void downloadBatchTracks(album.title, album.tracks)}
         onDownloadMix={(mix) => void downloadBatchTracks(mix.title, mix.tracks)}
+        onDownloadPlaylist={(pl) => void downloadBatchTracks(pl.title, pl.tracks)}
         onOpenAlbum={(album) =>
           void openAlbumDetail(album.id, album.title, album.artist, album)}
         onOpenArtist={(artistId, artistName) =>
@@ -2252,6 +2420,7 @@
           void openAlbumDetail(album.id, album.title, album.artist, album)}
         onSelectArtist={(artist) =>
           void openArtistDetail(artist.id, artist.name)}
+        onSelectGenre={(genreId) => void openGenreDetail(genreId)}
         onBackFromDrilldown={handleBackFromDrilldown}
       />
     {:else}

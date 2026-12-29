@@ -2,15 +2,16 @@
   import { formatDuration } from '../lib/audioMath';
   import { localizeDailyMix } from '../lib/i18n/catalogLabels';
   import { fmtNumber, t } from '../lib/i18n/index.svelte';
-  import type { Album, Artist, ArtistDetails, DailyMix, Track } from '../lib/types';
+  import type { Album, Artist, ArtistDetails, DailyMix, Playlist, Track } from '../lib/types';
   import PlayingBars from './PlayingBars.svelte';
   import TrackActionMenu from './TrackActionMenu.svelte';
 
   interface Props {
-    kind: 'album' | 'artist' | 'mix';
+    kind: 'album' | 'artist' | 'mix' | 'playlist';
     album: Album | null;
     artistDetails: ArtistDetails | null;
     mix?: DailyMix | null;
+    catalogPlaylist?: Playlist | null;
     loading: boolean;
     error: string | null;
     isAlbumSaved: boolean;
@@ -31,6 +32,7 @@
     onToggleFollowArtist?: (artist: Artist) => void;
     onDownloadAlbum?: (album: Album) => void;
     onDownloadMix?: (mix: DailyMix) => void;
+    onDownloadPlaylist?: (playlist: Playlist) => void;
     onDownloadTrack?: (track: Track) => void;
     onRemoveDownload?: (track: Track) => void;
     onAddToParty?: (track: Track) => void;
@@ -43,6 +45,7 @@
     album,
     artistDetails,
     mix = null,
+    catalogPlaylist = null,
     loading,
     error,
     isAlbumSaved,
@@ -63,6 +66,7 @@
     onToggleFollowArtist,
     onDownloadAlbum,
     onDownloadMix,
+    onDownloadPlaylist,
     onDownloadTrack,
     onRemoveDownload,
     onAddToParty,
@@ -77,7 +81,9 @@
       ? (album?.tracks ?? [])
       : kind === 'mix'
         ? (mix?.tracks ?? [])
-        : (artistDetails?.topTracks ?? []),
+        : kind === 'playlist'
+          ? (catalogPlaylist?.tracks ?? [])
+          : (artistDetails?.topTracks ?? []),
   );
   const artistAlbums = $derived(
     kind === 'artist' ? (artistDetails?.albums ?? []) : [],
@@ -101,11 +107,21 @@
   function imgKey(scope: string, id: string, url: string): string {
     return `${scope}::${id}::${url}`;
   }
+
+  function shuffleAndPlayTracks(): void {
+    if (tracks.length === 0) return;
+    const shuffled = [...tracks];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    onPlayTrack(shuffled[0], shuffled);
+  }
 </script>
 
 <section
   class="detail-view"
-  aria-label={kind === 'album' ? (album?.title || t('detail.albumFallbackAria')) : kind === 'mix' ? (localizedMix?.title || t('detail.mixFallbackAria')) : (artistDetails?.artist.name || t('detail.artistFallbackAria'))}
+  aria-label={kind === 'album' ? (album?.title || t('detail.albumFallbackAria')) : kind === 'mix' ? (localizedMix?.title || t('detail.mixFallbackAria')) : kind === 'playlist' ? (catalogPlaylist?.title || t('detail.playlistFallbackAria')) : (artistDetails?.artist.name || t('detail.artistFallbackAria'))}
 >
   <header class="detail-topbar">
     <button type="button" class="back-btn" onclick={onBack}>
@@ -117,7 +133,7 @@
   </header>
 
   <div class="detail-content">
-    {#if loading && tracks.length === 0 && !album && !artistDetails && !mix}
+    {#if loading && tracks.length === 0 && !album && !artistDetails && !mix && !catalogPlaylist}
       <div class="skeleton-list" role="status" aria-live="polite" aria-label={t('detail.loadingAria')}>
         <div class="skeleton-hero"></div>
         {#each [0, 1, 2, 3, 4] as n (n)}
@@ -363,14 +379,87 @@
             </div>
           </div>
         </div>
+      {:else if kind === 'playlist' && catalogPlaylist}
+        <div class="hero-row">
+          <span class="hero-art">
+            {#if catalogPlaylist.coverUrl && !brokenImages[imgKey('pl-hero', catalogPlaylist.id, catalogPlaylist.coverUrl)]}
+              <img
+                src={catalogPlaylist.coverUrl}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onerror={() =>
+                  (brokenImages[imgKey('pl-hero', catalogPlaylist.id, catalogPlaylist.coverUrl)] = true)}
+              />
+            {:else}
+              <span class="art-fallback" aria-hidden="true">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+                  <path d="M9 18V5l12-2v13" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="16" r="3" />
+                </svg>
+              </span>
+            {/if}
+          </span>
+          <div class="hero-meta">
+            <span class="hero-kind">{t('detail.playlistKind')}</span>
+            <h1 class="hero-title">{catalogPlaylist.title}</h1>
+            <p class="hero-sub-text">
+              {#if catalogPlaylist.description}
+                {catalogPlaylist.description}
+                <span class="sep">·</span>
+              {/if}
+              <span class="num">{t('common.tracks', { count: tracks.length > 0 ? tracks.length : catalogPlaylist.trackCount })}</span>
+            </p>
+            <div class="hero-actions">
+              <button
+                type="button"
+                class="primary-btn"
+                disabled={tracks.length === 0}
+                onclick={() => {
+                  if (tracks.length > 0) onPlayTrack(tracks[0], tracks);
+                }}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M7 5.2v13.6L19 12 7 5.2z" />
+                </svg>
+                <span>{t('library.playAll')}</span>
+              </button>
+              <button
+                type="button"
+                class="secondary-btn"
+                disabled={tracks.length === 0}
+                onclick={shuffleAndPlayTracks}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m18 14 4 4-4 4" />
+                  <path d="m18 2 4 4-4 4" />
+                  <path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" />
+                  <path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" />
+                  <path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" />
+                </svg>
+                <span>{t('detail.shuffle')}</span>
+              </button>
+              {#if onDownloadPlaylist && tracks.length > 0}
+                <button
+                  type="button"
+                  class="secondary-btn"
+                  onclick={() => onDownloadPlaylist(catalogPlaylist)}
+                >
+                  <span>{t('detail.downloadPlaylist')}</span>
+                </button>
+              {/if}
+            </div>
+          </div>
+        </div>
       {/if}
 
       {#if error}
         <p class="inline-error" role="alert">{error}</p>
       {/if}
 
-      <section class="detail-section" aria-label={kind === 'album' ? t('detail.albumTracksAria') : kind === 'mix' ? t('detail.mixTracksSection') : t('detail.popularTracksSection')}>
-        <h2 class="section-heading">{kind === 'album' ? t('detail.tracksSection') : kind === 'mix' ? t('detail.mixTracksSection') : t('detail.popularTracksSection')}</h2>
+      <section class="detail-section" aria-label={kind === 'album' ? t('detail.albumTracksAria') : kind === 'mix' ? t('detail.mixTracksSection') : kind === 'playlist' ? t('detail.tracksSection') : t('detail.popularTracksSection')}>
+        <h2 class="section-heading">{kind === 'album' || kind === 'playlist' ? t('detail.tracksSection') : kind === 'mix' ? t('detail.mixTracksSection') : t('detail.popularTracksSection')}</h2>
         {#if loading && tracks.length === 0}
           <div class="skeleton-list" role="status" aria-live="polite" aria-label={t('detail.loadingTracksAria')}>
             {#each [0, 1, 2, 3, 4] as n (n)}
@@ -401,7 +490,7 @@
                       </span>
                     {/if}
                   </span>
-                  {#if kind === 'artist' || kind === 'mix'}
+                  {#if kind === 'artist' || kind === 'mix' || kind === 'playlist'}
                     <span class="track-thumb">
                       {#if track.coverUrl && !brokenImages[imgKey('trk', track.id, track.coverUrl)]}
                         <img
@@ -449,7 +538,7 @@
                     >
                       {track.artist}
                     </button>
-                    {#if track.album && kind === 'artist'}
+                    {#if track.album && (kind === 'artist' || kind === 'playlist')}
                       <span class="sep" aria-hidden="true">·</span>
                       <button
                         type="button"

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { formatDuration } from '../lib/audioMath';
   import { fmtNumber, t } from '../lib/i18n/index.svelte';
-  import type { Album, Artist, CatalogSearchResult, Track } from '../lib/types';
+  import type { Album, Artist, CatalogSearchResult, GenreId, Track } from '../lib/types';
   import PlayingBars from './PlayingBars.svelte';
   import TrackActionMenu from './TrackActionMenu.svelte';
 
@@ -41,6 +41,7 @@
     onAddToParty?: (track: Track) => void;
     onSelectAlbum: (album: Album) => void;
     onSelectArtist: (artist: Artist) => void;
+    onSelectGenre: (genreId: GenreId) => void;
     onBackFromDrilldown: () => void;
   }
 
@@ -78,21 +79,32 @@
     onAddToParty,
     onSelectAlbum,
     onSelectArtist,
+    onSelectGenre,
     onBackFromDrilldown,
   }: Props = $props();
 
   const SEARCH_TABS: readonly SearchTab[] = ['tracks', 'albums', 'artists'];
-  const BROWSE_GENRES = $derived([
-    { query: 'Pop', label: 'Pop' },
-    { query: 'Hip-Hop', label: 'Hip-Hop' },
-    { query: 'Italiana', label: t('search.genre.italian') },
-    { query: 'Electronic', label: 'Electronic' },
-    { query: 'Rock', label: 'Rock' },
-    { query: 'R&B', label: 'R&B' },
-    { query: 'Indie', label: 'Indie' },
-    { query: 'Jazz', label: 'Jazz' },
-    { query: 'Classica', label: t('search.genre.classical') },
-  ] as const);
+  const GENRE_IDS: readonly GenreId[] = [
+    'pop',
+    'hip_hop',
+    'italian',
+    'electronic',
+    'rock',
+    'rnb',
+    'indie',
+    'jazz',
+    'classical',
+    'metal',
+    'latin',
+    'soul_funk',
+  ];
+  const BROWSE_GENRES = $derived(
+    GENRE_IDS.map((id) => ({
+      id,
+      label: t(`genre.${id}.label`),
+      subtitle: t(`genre.${id}.subtitle`),
+    })),
+  );
 
   let activeTab: SearchTab = $state('tracks');
   let searchInputEl: HTMLInputElement | undefined = $state();
@@ -441,23 +453,21 @@
           <p class="browse-sub">{t('search.browseGenresSub')}</p>
         </div>
         <div class="genre-grid" role="group" aria-label={t('search.browseGenresAria')}>
-          {#each BROWSE_GENRES as genre (genre.query)}
+          {#each BROWSE_GENRES as genre (genre.id)}
             <button
               type="button"
               class="genre-card"
-              onclick={() => {
-                onQueryChange(genre.query);
-                onSearchImmediate(genre.query);
-              }}
+              onclick={() => onSelectGenre(genre.id)}
             >
               <span class="genre-icon" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M9 18V5l12-2v13" />
                   <circle cx="6" cy="18" r="3" />
                   <circle cx="18" cy="16" r="3" />
                 </svg>
               </span>
               <span class="genre-label">{genre.label}</span>
+              <span class="genre-sub">{genre.subtitle}</span>
             </button>
           {/each}
         </div>
@@ -870,7 +880,7 @@
 
   .genre-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
     gap: 12px;
   }
 
@@ -880,6 +890,7 @@
     flex-direction: column;
     justify-content: flex-end;
     align-items: flex-start;
+    gap: 2px;
     min-block-size: 104px;
     padding: var(--stave-space-4);
     border: 0.5px solid var(--stave-hairline-strong);
@@ -890,6 +901,16 @@
     text-align: start;
     cursor: pointer;
     transition: background-color var(--stave-dur-micro) var(--stave-ease-out), border-color var(--stave-dur-micro) var(--stave-ease-out), scale var(--stave-dur-micro) var(--stave-ease-out);
+  }
+
+  .genre-sub {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--stave-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-inline-size: 100%;
   }
 
   .genre-card:hover {
