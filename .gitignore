@@ -1,0 +1,96 @@
+# Machine-specific Android/credential configuration
+local.properties
+*.env
+*.env.*
+.env
+.env.*
+!*.env.template
+
+# Android Studio and Gradle output
+.idea/
+.gradle/
+build/
+app/build/
+*.iml
+
+# Local runtime data & SQLite databases
+backend/*.sqlite3
+backend/*.sqlite3-*
+backend/*.db
+backend/*.db-*
+backend/avatars/
+backend/__pycache__/
+*.db
+*.db-*
+*.sqlite
+*prefs*.xml
+
+# Bundled JDK and tooling caches
+jdk21/
+.kotlin/
+.artifacts/
+.agent/
+.zcode/
+SonoraDesktop.jar
+kotlin-profile/
+caches/
+daemon/
+native/
+tools/
+wrapper/
+cloudflare-worker/
+
+# Binary artifacts and local backups
+*.jar
+*.zip
+*.apk
+*.aab
+*.jks
+*.keystore
+releases/
+
+# Desktop module build output
+desktop/build/
+
+# Local screenshots/reviews
+*.png
+*.jpg
+*.jpeg
+!docs/screenshots/*
+
+# Python bytecode
+__pycache__/
+*.pyc
+.aider*
+
+# Local logs and temporary dumps
+*.log
+build_*.txt
+compile_*.txt
+test_*.txt
+db_b64.txt
+latest_report.txt
+implementation_plan.md
+playlist_validation_report.md
+stress_reports/
+soak_reports/
+preview_mockup*.html
+webview_test.html
+run_*.bat
+clean_cache.py
+test_playback_live.py
+test_fast_stream.py
+test_security_dast.ps1
+update-party.sh
+Sonora_UI_*
+*.bak
+.agents/
+.temp_ui.xml
+*.dll
+
+# Local AI agent memory, specs, and legacy directories (never push to GitHub)
+AGENTS.md
+GEMINI.md
+docs/superpowers/
+stitch_sonora_*
+Avvia_Sonora.ps1

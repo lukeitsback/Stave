@@ -1,0 +1,42 @@
+[Unit]
+Description=Spotify Clone — Backend FastAPI (YTMusic streaming)
+Documentation=file:///opt/spotify-backend/DEPLOY_PI.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+WatchdogSec=10s
+User=ubuntu
+Group=ubuntu
+
+# Working directory: dove stanno main.py e requirements.txt
+WorkingDirectory=/opt/spotify-backend
+
+# Esegue uvicorn con uvloop ed httptools su 1 worker a memoria condivisa (1000 concurrency limit)
+ExecStart=/opt/spotify-backend/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8000 --loop uvloop --http httptools --workers 1 --limit-concurrency 1000 --backlog 2048
+
+# File di environment sicuro con la chiave API (permessi 600, proprietà root)
+EnvironmentFile=/etc/spotify-backend.env
+Environment=SONORA_CACHE_DB=/var/cache/spotify-backend/sonora_cache.sqlite3
+CacheDirectory=spotify-backend
+
+# Riavvio automatico in caso di crash o watchdog mancato
+Restart=always
+RestartSec=3
+
+# Limiti di sicurezza e descrittori file per alta concorrenza
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+LimitNOFILE=65536
+
+# Log su journalctl
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sonora-backend
+
+[Install]
+WantedBy=multi-user.target

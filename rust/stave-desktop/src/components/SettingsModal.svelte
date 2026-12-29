@@ -1,0 +1,1228 @@
+<script lang="ts">
+  import { decodeRustMessage } from '../lib/i18n/decodeRustMessage';
+  import { fmtDecimal, t, type LocalePreference } from '../lib/i18n/index.svelte';
+  import {
+    animateDialogClose,
+    animateDialogOpen,
+    cancelDialogAnimation,
+  } from '../lib/motion';
+  import type { ThemePreference } from '../lib/theme';
+  import type {
+    AudioQuality,
+    BackupImportMode,
+    BackupImportSummary,
+    DesktopUpdateInfo,
+    DesktopYouTubeAuthStatus,
+    GpuCompositingSettingStatus,
+    PlaylistImportSummary,
+    ProxyDiagnosticsSnapshot,
+  } from '../lib/types';
+
+  interface Props {
+    open: boolean;
+    theme: ThemePreference;
+    language: LocalePreference;
+    loudnessEnabled: boolean;
+    loudnessDb: number | null;
+    recommendedGainDb: number;
+    audioQuality: string;
+    autoplayEnabled: boolean;
+    closeToTray: boolean;
+    discordRpcEnabled?: boolean;
+    gpuCompositingStatus?: GpuCompositingSettingStatus | null;
+    youtubeAuthStatus?: DesktopYouTubeAuthStatus | null;
+    updateInfo?: DesktopUpdateInfo | null;
+    updateChecking?: boolean;
+    localFolderCount: number;
+    localTrackCount: number;
+    localScanning: boolean;
+    downloadedCount?: number;
+    downloadedBytes?: number;
+    onClearAllDownloads?: () => void;
+    backupBusy: boolean;
+    backupStatus: string | null;
+    backupError: string | null;
+    lastBackupSummary: BackupImportSummary | null;
+    importingPlaylist: boolean;
+    playlistImportSummary: PlaylistImportSummary | null;
+    playlistImportError: string | null;
+    diagnostics: ProxyDiagnosticsSnapshot | null;
+    diagnosticsLoading: boolean;
+    diagnosticsError: string | null;
+    recoveryStatus: string | null;
+    recoveryTesting: boolean;
+    canTestRecovery: boolean;
+    e2eEnabled: boolean;
+    onClose: () => void;
+    onThemeChange: (pref: ThemePreference) => void;
+    onLanguageChange: (pref: LocalePreference) => void;
+    onLoudnessChange: (enabled: boolean) => void;
+    onAudioQualityChange: (quality: AudioQuality) => void;
+    onAutoplayChange: (enabled: boolean) => void;
+    onCloseToTrayChange: (enabled: boolean) => void;
+    onDiscordRpcChange?: (enabled: boolean) => void;
+    onGpuCompositingChange?: (disable: boolean) => void;
+    onSaveYouTubeAuth?: (cookie: string, sapisid: string, authUser: string) => Promise<void>;
+    onClearYouTubeAuth?: () => Promise<void>;
+    onCheckUpdate?: () => void;
+    onManageLocalFolders: () => void;
+    onRescanLocalFolders: () => void;
+    onExportBackup: () => void;
+    onImportBackup: (mode: BackupImportMode) => void;
+    onImportPlaylistFile: () => void;
+    onRefreshDiagnostics: () => void;
+    onTrigger403Test: () => void;
+  }
+
+  let {
+    open,
+    theme,
+    language,
+    loudnessEnabled,
+    loudnessDb,
+    recommendedGainDb,
+    audioQuality,
+    autoplayEnabled,
+    closeToTray,
+    discordRpcEnabled = false,
+    gpuCompositingStatus = null,
+    youtubeAuthStatus = null,
+    updateInfo = null,
+    updateChecking = false,
+    localFolderCount,
+    localTrackCount,
+    localScanning,
+    downloadedCount = 0,
+    downloadedBytes = 0,
+    onClearAllDownloads,
+    backupBusy,
+    backupStatus,
+    backupError,
+    lastBackupSummary,
+    importingPlaylist,
+    playlistImportSummary,
+    playlistImportError,
+    diagnostics,
+    diagnosticsLoading,
+    diagnosticsError,
+    recoveryStatus,
+    recoveryTesting,
+    canTestRecovery,
+    e2eEnabled,
+    onClose,
+    onThemeChange,
+    onLanguageChange,
+    onLoudnessChange,
+    onAudioQualityChange,
+    onAutoplayChange,
+    onCloseToTrayChange,
+    onDiscordRpcChange,
+    onGpuCompositingChange,
+    onSaveYouTubeAuth,
+    onClearYouTubeAuth,
+    onCheckUpdate,
+    onManageLocalFolders,
+    onRescanLocalFolders,
+    onExportBackup,
+    onImportBackup,
+    onImportPlaylistFile,
+    onRefreshDiagnostics,
+    onTrigger403Test,
+  }: Props = $props();
+
+  const E2E_ENABLED =
+    import.meta.env.DEV || import.meta.env.VITE_STAVE_E2E === '1';
+
+  let dialogEl: HTMLDialogElement | undefined = $state();
+  let confirmDialogEl: HTMLDialogElement | undefined = $state();
+  let pointerDownOutside = false;
+  let confirmPointerOutside = false;
+  let confirmReplaceOpen = $state(false);
+  let ytCookieInput = $state('');
+  let ytSapisidInput = $state('');
+  let ytAuthUserInput = $state('0');
+  let ytAuthBusy = $state(false);
+  let ytAuthError: string | null = $state(null);
+  let backupMode: BackupImportMode = $state('merge');
+
+  function requestClose(): void {
+    const el = dialogEl;
+    if (!el || !el.open) {
+      if (open) onClose();
+      return;
+    }
+    animateDialogClose(el, 'modal', () => {
+      if (el.open) el.close();
+      else if (open) onClose();
+    });
+  }
+
+  const themeOptions = $derived<ReadonlyArray<{ value: ThemePreference; label: string }>>([
+    { value: 'system', label: t('settings.theme.system') },
+    { value: 'dark', label: t('settings.theme.dark') },
+    { value: 'light', label: t('settings.theme.light') },
+  ]);
+
+  const languageOptions = $derived<ReadonlyArray<{ value: LocalePreference; label: string }>>([
+    { value: 'system', label: t('settings.language.system') },
+    { value: 'it', label: 'Italiano' },
+    { value: 'en', label: 'English' },
+  ]);
+
+  const qualityOptions = $derived<ReadonlyArray<{ value: AudioQuality; label: string }>>([
+    { value: 'auto', label: t('settings.quality.auto') },
+    { value: 'high', label: t('settings.quality.high') },
+    { value: 'medium', label: t('settings.quality.medium') },
+  ]);
+
+  $effect(() => {
+    const el = dialogEl;
+    if (!el) return;
+    if (open) {
+      if (!el.open) {
+        el.showModal();
+      }
+      animateDialogOpen(el, 'modal');
+    } else if (el.open) {
+      cancelDialogAnimation(el);
+      el.close();
+    }
+  });
+
+  $effect(() => {
+    const el = confirmDialogEl;
+    if (!el) return;
+    if (confirmReplaceOpen) {
+      if (!el.open) el.showModal();
+      animateDialogOpen(el, 'modal');
+    } else if (el.open) {
+      cancelDialogAnimation(el);
+      el.close();
+    }
+  });
+
+  function isPointInsideRect(rect: DOMRect, x: number, y: number): boolean {
+    return (
+      rect.top <= y &&
+      y <= rect.top + rect.height &&
+      rect.left <= x &&
+      x <= rect.left + rect.width
+    );
+  }
+
+  function handlePointerDown(event: PointerEvent): void {
+    const el = dialogEl;
+    if (!el) return;
+    if (event.target !== el) {
+      pointerDownOutside = false;
+      return;
+    }
+    pointerDownOutside = !isPointInsideRect(
+      el.getBoundingClientRect(),
+      event.clientX,
+      event.clientY,
+    );
+  }
+
+  function handlePointerUp(event: PointerEvent): void {
+    const el = dialogEl;
+    if (!el) return;
+    if (
+      pointerDownOutside &&
+      event.target === el &&
+      !isPointInsideRect(el.getBoundingClientRect(), event.clientX, event.clientY)
+    ) {
+      requestClose();
+    }
+    pointerDownOutside = false;
+  }
+
+  function handleCancel(event: Event): void {
+    event.preventDefault();
+    requestClose();
+  }
+
+  function requestConfirmClose(): void {
+    const el = confirmDialogEl;
+    if (!el || !el.open) {
+      if (confirmReplaceOpen) confirmReplaceOpen = false;
+      return;
+    }
+    animateDialogClose(el, 'modal', () => {
+      if (el.open) el.close();
+      else if (confirmReplaceOpen) confirmReplaceOpen = false;
+    });
+  }
+
+  function handleConfirmPointerDown(event: PointerEvent): void {
+    const el = confirmDialogEl;
+    if (!el) return;
+    if (event.target !== el) {
+      confirmPointerOutside = false;
+      return;
+    }
+    confirmPointerOutside = !isPointInsideRect(
+      el.getBoundingClientRect(),
+      event.clientX,
+      event.clientY,
+    );
+  }
+
+  function handleConfirmPointerUp(event: PointerEvent): void {
+    const el = confirmDialogEl;
+    if (!el) return;
+    if (
+      confirmPointerOutside &&
+      event.target === el &&
+      !isPointInsideRect(el.getBoundingClientRect(), event.clientX, event.clientY)
+    ) {
+      requestConfirmClose();
+    }
+    confirmPointerOutside = false;
+  }
+
+  function handleConfirmCancel(event: Event): void {
+    event.preventDefault();
+    requestConfirmClose();
+  }
+
+  function handleDialogClose(): void {
+    if (confirmReplaceOpen) {
+      confirmReplaceOpen = false;
+    }
+    if (open) {
+      onClose();
+    }
+  }
+
+  function handleImportClick(): void {
+    if (backupMode === 'replaceAll') {
+      confirmReplaceOpen = true;
+    } else {
+      onImportBackup('merge');
+    }
+  }
+
+  function confirmReplaceBackup(): void {
+    confirmReplaceOpen = false;
+    onImportBackup('replaceAll');
+  }
+
+  function formatGain(val: number): string {
+    const safe = Number.isFinite(val) ? val : 0;
+    return `${safe > 0 ? '+' : ''}${fmtDecimal(safe, 1)} dB`;
+  }
+</script>
+
+<dialog
+  bind:this={dialogEl}
+  class="stave-dialog"
+  aria-labelledby="settings-dialog-title"
+  oncancel={handleCancel}
+  onclose={handleDialogClose}
+  onpointerdown={handlePointerDown}
+  onpointerup={handlePointerUp}
+>
+  <div class="dialog-inner">
+    <header class="dialog-header">
+      <h2 id="settings-dialog-title" class="dialog-title">{t('settings.title')}</h2>
+      <button
+        type="button"
+        class="icon-btn"
+        onclick={requestClose}
+        aria-label={t('settings.closeAria')}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+
+    <section class="settings-section">
+      <h3 class="section-title">{t('settings.appearance.title')}</h3>
+      <div class="row-between">
+        <p class="row-label">{t('settings.theme.label')}</p>
+        <div class="segmented" role="group" aria-label={t('settings.theme.aria')}>
+          {#each themeOptions as opt (opt.value)}
+            <button
+              type="button"
+              class={['seg-btn', theme === opt.value && 'active']}
+              aria-pressed={theme === opt.value}
+              onclick={() => onThemeChange(opt.value)}
+            >
+              {opt.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="row-between">
+        <div>
+          <p class="row-label">{t('settings.language.label')}</p>
+          <p class="section-sub">{t('settings.language.hint')}</p>
+        </div>
+        <div class="segmented" role="group" aria-label={t('settings.language.aria')}>
+          {#each languageOptions as opt (opt.value)}
+            <button
+              type="button"
+              class={['seg-btn', language === opt.value && 'active']}
+              aria-pressed={language === opt.value}
+              onclick={() => onLanguageChange(opt.value)}
+            >
+              {opt.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+    </section>
+
+    <section class="settings-section">
+      <h3 class="section-title">{t('settings.audio.title')}</h3>
+      <div class="row-between">
+        <div>
+          <p class="row-label">{t('settings.loudness.label')}</p>
+          <p class="section-sub">
+            {#if loudnessDb !== null && Number.isFinite(loudnessDb)}
+              {t('settings.loudness.activeLabel')} <span class="num">{fmtDecimal(loudnessDb, 1)} dB</span> · {t('settings.loudness.appliedGainLabel')}
+              <span class="num">{loudnessEnabled ? formatGain(recommendedGainDb) : `${fmtDecimal(0, 1)} dB`}</span>
+            {:else}
+              {t('settings.loudness.noData')}
+            {/if}
+          </p>
+        </div>
+        <label class="toggle-label">
+          <input
+            type="checkbox"
+            checked={loudnessEnabled}
+            onchange={(e) =>
+              onLoudnessChange((e.currentTarget as HTMLInputElement).checked)}
+          />
+          <span>{loudnessEnabled ? t('settings.loudness.on') : t('settings.loudness.off')}</span>
+        </label>
+      </div>
+
+      <div class="row-between">
+        <div>
+          <p class="row-label">{t('settings.quality.label')}</p>
+          <p class="section-sub">{t('settings.quality.sub')}</p>
+        </div>
+        <div class="segmented" role="group" aria-label={t('settings.quality.aria')}>
+          {#each qualityOptions as opt (opt.value)}
+            <button
+              type="button"
+              class={['seg-btn', audioQuality === opt.value && 'active']}
+              aria-pressed={audioQuality === opt.value}
+              onclick={() => onAudioQualityChange(opt.value)}
+            >
+              {opt.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="row-between">
+        <div>
+          <p class="row-label">{t('settings.autoplay.label')}</p>
+          <p class="section-sub">{t('settings.autoplay.sub')}</p>
+        </div>
+        <label class="toggle-label">
+          <input
+            type="checkbox"
+            checked={autoplayEnabled}
+            onchange={(e) =>
+              onAutoplayChange((e.currentTarget as HTMLInputElement).checked)}
+          />
+          <span>{autoplayEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="settings-section">
+      <h3 class="section-title">{t('settings.window.title')}</h3>
+      <div class="row-between">
+        <div>
+          <p class="row-label">{t('settings.closeToTray.label')}</p>
+          <p class="section-sub">{t('settings.closeToTray.sub')}</p>
+        </div>
+        <label class="toggle-label">
+          <input
+            type="checkbox"
+            checked={closeToTray}
+            onchange={(e) =>
+              onCloseToTrayChange((e.currentTarget as HTMLInputElement).checked)}
+          />
+          <span>{closeToTray ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+        </label>
+      </div>
+      {#if onDiscordRpcChange}
+        <div class="row-between" style="margin-block-start: 12px;">
+          <div>
+            <p class="row-label">{t('settings.discord.label')}</p>
+            <p class="section-sub">{t('settings.discord.sub')}</p>
+          </div>
+          <label class="toggle-label">
+            <input
+              type="checkbox"
+              checked={discordRpcEnabled}
+              onchange={(e) =>
+                onDiscordRpcChange((e.currentTarget as HTMLInputElement).checked)}
+            />
+            <span>{discordRpcEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+          </label>
+        </div>
+      {/if}
+      {#if onGpuCompositingChange && gpuCompositingStatus}
+        <div class="row-between" style="margin-block-start: 12px;">
+          <div>
+            <p class="row-label">{t('settings.gpu.label')}</p>
+            <p class="section-sub">
+              {#if gpuCompositingStatus.restartRequired}
+                {t('settings.gpu.restartSub', { state: gpuCompositingStatus.activeThisSession ? t('settings.gpu.stateDisabled') : t('settings.gpu.stateEnabled') })}
+              {:else}
+                {t('settings.gpu.defaultSub', { state: gpuCompositingStatus.activeThisSession ? t('settings.gpu.stateDisabled') : t('settings.gpu.stateEnabled') })}
+              {/if}
+            </p>
+          </div>
+          <label class="toggle-label">
+            <input
+              type="checkbox"
+              checked={gpuCompositingStatus.disableGpuCompositing}
+              onchange={(e) =>
+                onGpuCompositingChange((e.currentTarget as HTMLInputElement).checked)}
+            />
+            <span>{gpuCompositingStatus.disableGpuCompositing ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+          </label>
+        </div>
+      {/if}
+    </section>
+
+    {#if onSaveYouTubeAuth && onClearYouTubeAuth}
+      <section class="settings-section">
+        <div class="row-between">
+          <div>
+            <h3 class="section-title">{t('settings.youtube.title')}</h3>
+            <p class="section-sub">
+              {#if youtubeAuthStatus?.isAuthenticated}
+                {t('settings.youtube.connectedSub', { authUser: youtubeAuthStatus.authUser, backend: youtubeAuthStatus.storageBackend })}
+              {:else}
+                {t('settings.youtube.disconnectedSub')}
+              {/if}
+            </p>
+          </div>
+          {#if youtubeAuthStatus?.isAuthenticated}
+            <button
+              type="button"
+              class="secondary-btn"
+              disabled={ytAuthBusy}
+              onclick={() => {
+                ytAuthBusy = true;
+                ytAuthError = null;
+                void onClearYouTubeAuth()
+                  .catch((err) => (ytAuthError = err instanceof Error ? err.message : String(err)))
+                  .finally(() => (ytAuthBusy = false));
+              }}
+            >
+              {t('settings.youtube.disconnect')}
+            </button>
+          {/if}
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-block-start: 10px;">
+          <input
+            type="password"
+            autocomplete="off"
+            class="filter-input"
+            placeholder={t('settings.youtube.cookiePlaceholder')}
+            bind:value={ytCookieInput}
+          />
+          <div style="display: flex; gap: 8px;">
+            <input
+              type="password"
+              autocomplete="off"
+              class="filter-input"
+              placeholder={t('settings.youtube.sapisidPlaceholder')}
+              bind:value={ytSapisidInput}
+            />
+            <input
+              type="text"
+              class="filter-input"
+              style="max-inline-size: 90px;"
+              placeholder="0"
+              aria-label={t('settings.youtube.authUserAria')}
+              bind:value={ytAuthUserInput}
+            />
+          </div>
+          {#if ytAuthError}
+            <p class="error-note" role="alert">{ytAuthError}</p>
+          {/if}
+          <div>
+            <button
+              type="button"
+              class="secondary-btn"
+              disabled={ytAuthBusy || !ytCookieInput.trim()}
+              onclick={() => {
+                ytAuthBusy = true;
+                ytAuthError = null;
+                const c = ytCookieInput;
+                const s = ytSapisidInput;
+                const u = ytAuthUserInput;
+                void onSaveYouTubeAuth(c, s, u)
+                  .then(() => {
+                    ytCookieInput = '';
+                    ytSapisidInput = '';
+                  })
+                  .catch((err) => (ytAuthError = err instanceof Error ? err.message : String(err)))
+                  .finally(() => (ytAuthBusy = false));
+              }}
+            >
+              {ytAuthBusy ? t('settings.youtube.saving') : t('settings.youtube.saveBtn')}
+            </button>
+          </div>
+        </div>
+      </section>
+    {/if}
+
+    {#if onCheckUpdate}
+      <section class="settings-section">
+        <div class="row-between">
+          <div>
+            <h3 class="section-title">{t('settings.updates.title')}</h3>
+            <p class="section-sub">
+              {#if !updateInfo}
+                {t('settings.updates.defaultSub')}
+              {:else if !updateInfo.configured}
+                {t('settings.updates.unconfiguredSub', { version: updateInfo.currentVersion })}
+              {:else if updateInfo.error}
+                {decodeRustMessage(updateInfo.error)}
+              {:else if updateInfo.updateAvailable}
+                {t('settings.updates.availableSub', { latest: updateInfo.latestVersion ?? '', current: updateInfo.currentVersion })}
+              {:else}
+                {t('settings.updates.upToDateSub', { version: updateInfo.currentVersion })}
+              {/if}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="secondary-btn"
+            disabled={updateChecking}
+            onclick={onCheckUpdate}
+          >
+            {updateChecking ? t('settings.updates.checking') : t('settings.updates.checkBtn')}
+          </button>
+        </div>
+        {#if updateInfo?.releaseNotes}
+          <p class="status-note">{updateInfo.releaseNotes}</p>
+        {/if}
+      </section>
+    {/if}
+
+    <section class="settings-section">
+      <div class="row-between">
+        <div>
+          <h3 class="section-title">{t('settings.local.title')}</h3>
+          <p class="section-sub">
+            <span class="num">{t('common.folders', { count: localFolderCount })}</span> · <span class="num">{t('common.tracks', { count: localTrackCount })}</span> {t('settings.local.onDevice')}
+          </p>
+        </div>
+        <div class="diag-actions">
+          <button
+            type="button"
+            class="secondary-btn"
+            onclick={onRescanLocalFolders}
+            disabled={localScanning || localFolderCount === 0}
+          >
+            {localScanning ? t('settings.local.scanning') : t('settings.local.rescan')}
+          </button>
+          <button
+            type="button"
+            class="secondary-btn"
+            onclick={() => {
+              onManageLocalFolders();
+              dialogEl?.close();
+            }}
+          >
+            {t('settings.local.manageFolders')}
+          </button>
+        </div>
+      </div>
+
+      {#if onClearAllDownloads}
+        <div class="local-summary-row">
+          <div class="setting-copy">
+            <span class="setting-label">{t('settings.downloads.label')}</span>
+            <span class="setting-desc">
+              {t('settings.downloads.summary', { tracks: t('common.tracks', { count: downloadedCount }), size: fmtDecimal(downloadedBytes / (1024 * 1024), 1) })}
+            </span>
+          </div>
+          <button
+            type="button"
+            class="secondary-btn"
+            disabled={downloadedCount === 0}
+            onclick={onClearAllDownloads}
+          >
+            {t('settings.downloads.clearBtn')}
+          </button>
+        </div>
+      {/if}
+    </section>
+
+    <section class="settings-section">
+      <h3 class="section-title">{t('settings.backup.title')}</h3>
+      <div class="diag-actions">
+        <button
+          type="button"
+          class="secondary-btn"
+          onclick={onExportBackup}
+          disabled={backupBusy}
+        >
+          {t('settings.backup.exportZip')}
+        </button>
+        <button
+          type="button"
+          class="secondary-btn"
+          onclick={onImportPlaylistFile}
+          disabled={importingPlaylist}
+        >
+          {importingPlaylist ? t('settings.backup.importing') : t('settings.backup.importPlaylist')}
+        </button>
+      </div>
+
+      <div class="backup-restore-box">
+        <fieldset class="mode-fieldset">
+          <legend class="mode-legend">{t('settings.backup.restoreModeLegend')}</legend>
+          <label class={['mode-option', backupMode === 'merge' && 'selected']}>
+            <input
+              type="radio"
+              name="backup-import-mode"
+              value="merge"
+              bind:group={backupMode}
+            />
+            <span class="mode-copy">
+              <span class="mode-name">{t('settings.backup.mergeName')}</span>
+              <span class="mode-note">{t('settings.backup.mergeNote')}</span>
+            </span>
+          </label>
+          <label class={['mode-option', backupMode === 'replaceAll' && 'selected']}>
+            <input
+              type="radio"
+              name="backup-import-mode"
+              value="replaceAll"
+              bind:group={backupMode}
+            />
+            <span class="mode-copy">
+              <span class="mode-name destructive-text">{t('settings.backup.replaceName')}</span>
+              <span class="mode-note">{t('settings.backup.replaceNote')}</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <div class="restore-action-row">
+          <button
+            type="button"
+            class={backupMode === 'replaceAll' ? 'destructive-btn' : 'secondary-btn'}
+            onclick={handleImportClick}
+            disabled={backupBusy}
+          >
+            {backupBusy ? t('settings.backup.processing') : t('settings.backup.importBtn')}
+          </button>
+        </div>
+      </div>
+
+      {#if backupStatus}
+        <p class="status-note" role="status" aria-live="polite">{backupStatus}</p>
+      {/if}
+      {#if backupError}
+        <p class="error-note" role="alert">{backupError}</p>
+      {/if}
+      {#if lastBackupSummary}
+        <p class="section-sub" role="status" aria-live="polite">
+          {t('settings.backup.restorePrefix', { mode: lastBackupSummary.mode === 'replaceAll' ? t('settings.backup.replaceName') : t('settings.backup.mergeName') })}
+          <span class="num">{t('common.likedItems', { count: lastBackupSummary.likedCount })}</span> ·
+          <span class="num">{t('common.playlists', { count: lastBackupSummary.playlistsCount })}</span> ·
+          <span class="num">{t('common.recentItems', { count: lastBackupSummary.recentlyPlayedCount })}</span> ·
+          <span class="num">{t('common.mediaItems', { count: lastBackupSummary.mediaRestoredCount })}</span>
+        </p>
+      {/if}
+      {#if playlistImportError}
+        <p class="error-note" role="alert">{playlistImportError}</p>
+      {/if}
+      {#if playlistImportSummary}
+        <p class="status-note" role="status" aria-live="polite">
+          {t('settings.backup.playlistImportedPrefix', { title: playlistImportSummary.title })}
+          <span class="num">{t('common.parsedItems', { count: playlistImportSummary.totalParsed })}</span> ·
+          <span class="num">{t('common.catalogMatched', { count: playlistImportSummary.matchedCatalog })}</span> ·
+          <span class="num">{t('common.fallbackItems', { count: playlistImportSummary.fallbackImported })}</span>
+        </p>
+      {/if}
+    </section>
+
+    <section class="settings-section">
+      <div class="row-between">
+        <h3 class="section-title">{t('settings.diag.title')}</h3>
+        <div class="diag-actions">
+          <button
+            type="button"
+            class="secondary-btn"
+            onclick={onRefreshDiagnostics}
+            disabled={diagnosticsLoading}
+          >
+            {diagnosticsLoading ? t('common.refreshing') : t('common.refresh')}
+          </button>
+          {#if E2E_ENABLED && e2eEnabled}
+            <button
+              type="button"
+              class="secondary-btn"
+              onclick={onTrigger403Test}
+              disabled={!canTestRecovery || recoveryTesting}
+            >
+              {recoveryTesting ? t('settings.diag.testing403') : t('settings.diag.test403')}
+            </button>
+          {/if}
+        </div>
+      </div>
+
+      {#if E2E_ENABLED && e2eEnabled && recoveryStatus}
+        <p class="status-note" role="status" aria-live="polite">{recoveryStatus}</p>
+      {/if}
+
+      {#if diagnosticsError}
+        <p class="error-note" role="alert">{diagnosticsError}</p>
+      {:else if diagnostics}
+        <dl class="diag-stats">
+          <div class="stat-card">
+            <dt>{t('settings.diag.proxyPort')}</dt>
+            <dd class="num">{diagnostics.proxyPort || '—'}</dd>
+          </div>
+          <div class="stat-card">
+            <dt>{t('settings.diag.smtc')}</dt>
+            <dd>{diagnostics.smtcStatus || '—'}</dd>
+          </div>
+          <div class="stat-card">
+            <dt>{t('settings.diag.smtcEvents')}</dt>
+            <dd class="num">{diagnostics.smtcEvents.length}</dd>
+          </div>
+        </dl>
+      {:else}
+        <p class="section-sub">{t('settings.diag.noData')}</p>
+      {/if}
+    </section>
+
+    <footer class="dialog-footer">
+      <button type="button" class="primary-btn" onclick={requestClose}>{t('common.close')}</button>
+    </footer>
+  </div>
+</dialog>
+
+<dialog
+  bind:this={confirmDialogEl}
+  class="stave-confirm-dialog"
+  aria-labelledby="replace-backup-title"
+  oncancel={handleConfirmCancel}
+  onclose={() => {
+    if (confirmDialogEl) cancelDialogAnimation(confirmDialogEl);
+    if (confirmReplaceOpen) confirmReplaceOpen = false;
+  }}
+  onpointerdown={handleConfirmPointerDown}
+  onpointerup={handleConfirmPointerUp}
+>
+  <div class="dialog-inner">
+    <header class="dialog-header">
+      <h2 id="replace-backup-title" class="dialog-title">{t('settings.backup.confirmTitle')}</h2>
+      <button
+        type="button"
+        class="icon-btn"
+        onclick={requestConfirmClose}
+        aria-label={t('settings.backup.confirmCancelAria')}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+    <p class="confirm-copy">
+      {t('settings.backup.confirmCopy')}
+    </p>
+    <footer class="dialog-footer">
+      <button type="button" class="secondary-btn" onclick={requestConfirmClose}>
+        {t('common.cancel')}
+      </button>
+      <button type="button" class="destructive-solid-btn" onclick={confirmReplaceBackup}>
+        {t('settings.backup.replaceName')}
+      </button>
+    </footer>
+  </div>
+</dialog>
+
+<style>
+  .stave-dialog {
+    inline-size: min(660px, calc(100vw - 32px));
+    max-block-size: calc(100dvh - 48px);
+    padding: 0;
+    border: 1px solid var(--stave-hairline-strong);
+    border-radius: var(--stave-radius-dialog);
+    background-color: var(--stave-surface);
+    color: var(--stave-text-primary);
+    overflow-y: auto;
+  }
+
+  .stave-confirm-dialog {
+    inline-size: min(440px, calc(100vw - 32px));
+    padding: 0;
+    border: 1px solid var(--stave-hairline-strong);
+    border-radius: var(--stave-radius-dialog);
+    background-color: var(--stave-surface);
+    color: var(--stave-text-primary);
+  }
+
+  .stave-dialog::backdrop,
+  .stave-confirm-dialog::backdrop {
+    background-color: color-mix(in srgb, var(--stave-bg) 82%, transparent);
+  }
+
+  .dialog-inner {
+    display: flex;
+    flex-direction: column;
+    gap: var(--stave-space-4);
+    padding: var(--stave-space-5);
+  }
+
+  .dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .dialog-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--stave-text-hero);
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 32px;
+    block-size: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--stave-radius-pill);
+    background: transparent;
+    color: var(--stave-text-secondary);
+    cursor: pointer;
+  }
+
+  .icon-btn:hover {
+    background-color: var(--stave-surface-elevated);
+    color: var(--stave-text-hero);
+  }
+
+  .settings-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--stave-space-3);
+    padding-block-start: var(--stave-space-3);
+    border-block-start: 1px solid var(--stave-hairline);
+  }
+
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--stave-space-3);
+    flex-wrap: wrap;
+  }
+
+  .section-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--stave-text-hero);
+  }
+
+  .row-label {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--stave-text-primary);
+  }
+
+  .section-sub {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--stave-text-secondary);
+  }
+
+  .segmented {
+    display: inline-grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--stave-hairline-strong);
+    border-radius: var(--stave-radius-pill);
+    background-color: var(--stave-surface-low);
+    align-self: flex-start;
+  }
+
+  .seg-btn {
+    padding: 6px var(--stave-space-4);
+    border: 0;
+    border-radius: var(--stave-radius-pill);
+    background: transparent;
+    color: var(--stave-text-secondary);
+    font-family: var(--stave-font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .seg-btn.active {
+    background-color: var(--stave-accent);
+    color: var(--stave-on-accent);
+  }
+
+  .toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px var(--stave-space-3);
+    border: 1px solid var(--stave-hairline-strong);
+    border-radius: var(--stave-radius-pill);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--stave-text-primary);
+    cursor: pointer;
+  }
+
+  .diag-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--stave-space-2);
+  }
+
+  .backup-restore-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--stave-space-3);
+    padding: var(--stave-space-3);
+    border: 1px solid var(--stave-hairline);
+    border-radius: var(--stave-radius-card);
+    background-color: var(--stave-surface-low);
+  }
+
+  .mode-fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--stave-space-2);
+  }
+
+  .mode-legend {
+    padding: 0;
+    margin-block-end: var(--stave-space-2);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--stave-text-primary);
+  }
+
+  .mode-option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--stave-space-2);
+    padding: var(--stave-space-2) var(--stave-space-3);
+    border: 1px solid var(--stave-hairline-strong);
+    border-radius: var(--stave-radius-thumb);
+    background-color: var(--stave-surface);
+    cursor: pointer;
+  }
+
+  .mode-option.selected {
+    border-color: var(--stave-accent);
+  }
+
+  .mode-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .mode-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--stave-text-hero);
+  }
+
+  .mode-note {
+    font-size: 12px;
+    color: var(--stave-text-secondary);
+  }
+
+  .destructive-text {
+    color: var(--stave-destructive);
+  }
+
+  .restore-action-row {
+    display: flex;
+    justify-content: flex-start;
+  }
+
+  .secondary-btn,
+  .primary-btn,
+  .destructive-btn,
+  .destructive-solid-btn {
+    padding: 6px var(--stave-space-3);
+    border-radius: var(--stave-radius-pill);
+    font-family: var(--stave-font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .secondary-btn {
+    border: 1px solid var(--stave-control-border);
+    background: transparent;
+    color: var(--stave-text-primary);
+  }
+
+  .secondary-btn:hover:not(:disabled) {
+    background-color: var(--stave-surface-elevated);
+  }
+
+  .secondary-btn:disabled,
+  .destructive-btn:disabled {
+    border-color: var(--stave-disabled-bg);
+    background-color: var(--stave-disabled-bg);
+    color: var(--stave-disabled-fg);
+    cursor: not-allowed;
+  }
+
+  .destructive-btn {
+    border: 1px solid var(--stave-destructive);
+    background: transparent;
+    color: var(--stave-destructive);
+  }
+
+  .destructive-btn:hover:not(:disabled) {
+    background-color: var(--stave-destructive);
+    color: var(--stave-on-destructive);
+  }
+
+  .destructive-solid-btn {
+    border: 1px solid var(--stave-destructive);
+    background-color: var(--stave-destructive);
+    color: var(--stave-on-destructive);
+  }
+
+  .primary-btn {
+    padding: var(--stave-space-2) var(--stave-space-4);
+    border: 1px solid var(--stave-accent);
+    background-color: var(--stave-accent);
+    color: var(--stave-on-accent);
+    font-size: 13px;
+  }
+
+  .status-note {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--stave-text-primary);
+  }
+
+  .error-note {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--stave-destructive);
+  }
+
+  .confirm-copy {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--stave-text-secondary);
+  }
+
+  .diag-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--stave-space-2);
+    margin: 0;
+  }
+
+  .stat-card {
+    padding: var(--stave-space-2) var(--stave-space-3);
+    border: 1px solid var(--stave-hairline);
+    border-radius: var(--stave-radius-card);
+    background-color: var(--stave-surface-low);
+  }
+
+  .stat-card dt {
+    font-size: 11px;
+    color: var(--stave-text-tertiary);
+  }
+
+  .stat-card dd {
+    margin: 2px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--stave-text-hero);
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--stave-space-2);
+    padding-block-start: var(--stave-space-2);
+    border-block-start: 1px solid var(--stave-hairline);
+  }
+
+  .filter-input {
+    inline-size: 100%;
+    block-size: 36px;
+    padding-inline: var(--stave-space-3);
+    border: 1px solid var(--stave-control-border);
+    border-radius: var(--stave-radius-thumb);
+    background-color: var(--stave-surface-low);
+    color: var(--stave-text-hero);
+    font-family: var(--stave-font-sans);
+    font-size: 13px;
+  }
+
+  .filter-input::placeholder {
+    color: var(--stave-text-tertiary);
+  }
+
+  .local-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--stave-space-3);
+    flex-wrap: wrap;
+    padding-block-start: var(--stave-space-2);
+    border-block-start: 1px solid var(--stave-hairline);
+  }
+
+  .setting-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .setting-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--stave-text-primary);
+  }
+
+  .setting-desc {
+    font-size: 12px;
+    color: var(--stave-text-secondary);
+  }
+</style>

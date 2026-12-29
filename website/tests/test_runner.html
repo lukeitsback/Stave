@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sonora Web Player — Automated Test Runner</title>
+  <style>
+    :root {
+      --bg-void: #060608;
+      --bg-dark: #121414;
+      --surface-glass: rgba(18, 18, 22, 0.75);
+      --surface-card: rgba(22, 24, 31, 0.65);
+      --surface-card-hover: rgba(28, 30, 40, 0.85);
+      --border-glass: 1px solid rgba(255, 255, 255, 0.08);
+      --border-glass-active: 1px solid rgba(29, 185, 84, 0.4);
+      --neon-green: #1DB954;
+      --neon-green-bright: #1ED760;
+      --neon-green-glow: rgba(29, 185, 84, 0.25);
+      --text-primary: #E4E2E0;
+      --text-secondary: #C4C7C7;
+      --text-muted: #8E9192;
+      --red-fail: #EF4444;
+      --red-fail-bg: rgba(239, 68, 68, 0.15);
+      --green-pass-bg: rgba(29, 185, 84, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      overflow-y: auto;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface-glass);
+      backdrop-filter: blur(24px);
+      border: var(--border-glass);
+      border-radius: 16px;
+      padding: 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 28px;
+    }
+
+    .brand-logo span {
+      width: 4px;
+      background: var(--neon-green);
+      border-radius: 2px;
+      box-shadow: 0 0 8px var(--neon-green-glow);
+    }
+
+    .brand-logo span:nth-child(1) { height: 14px; }
+    .brand-logo span:nth-child(2) { height: 26px; }
+    .brand-logo span:nth-child(3) { height: 18px; }
+    .brand-logo span:nth-child(4) { height: 22px; }
+
+    .brand-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: #FFFFFF;
+    }
+
+    .brand-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    button.btn-primary {
+      background: var(--neon-green);
+      color: #000000;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 9999px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 4px 14px var(--neon-green-glow);
+    }
+
+    button.btn-primary:hover {
+      background: var(--neon-green-bright);
+      transform: translateY(-1px);
+    }
+
+    button.btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      border: var(--border-glass);
+      padding: 10px 18px;
+      border-radius: 9999px;
+      font-weight: 500;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button.btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Stats Grid */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 16px;
+      padding-top: 8px;
+    }
+
+    .stat-card {
+      background: rgba(0, 0, 0, 0.3);
+      border: var(--border-glass);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+
+    .stat-value.pass { color: var(--neon-green); }
+    .stat-value.fail { color: var(--red-fail); }
+
+    /* Progress bar */
+    .progress-container {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--neon-green);
+      transition: width 0.1s ease;
+    }
+
+    /* Filter Toolbar */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .filter-btn {
+      background: transparent;
+      border: var(--border-glass);
+      color: var(--text-muted);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .filter-btn.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .search-input {
+      background: rgba(255, 255, 255, 0.05);
+      border: var(--border-glass);
+      border-radius: 20px;
+      padding: 8px 16px;
+      color: var(--text-primary);
+      font-size: 13px;
+      outline: none;
+      min-width: 220px;
+    }
+
+    .search-input:focus {
+      border-color: var(--neon-green);
+    }
+
+    /* Diagnostics Section */
+    .diagnostics-panel {
+      background: var(--surface-glass);
+      backdrop-filter: blur(24px);
+      border: var(--border-glass);
+      border-radius: 16px;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .diagnostics-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .diagnostics-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .canvas-container {
+      background: #090A0D;
+      border-radius: 10px;
+      border: var(--border-glass);
+      overflow: hidden;
+      height: 100px;
+      position: relative;
+    }
+
+    canvas#diag-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Suites Accordion */
+    .suites-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .suite-card {
+      background: var(--surface-card);
+      backdrop-filter: blur(20px);
+      border: var(--border-glass);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .suite-card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .suite-card.has-fail {
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .suite-header {
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .suite-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .suite-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+    }
+
+    .badge-pass {
+      background: var(--green-pass-bg);
+      color: var(--neon-green);
+    }
+
+    .badge-fail {
+      background: var(--red-fail-bg);
+      color: var(--red-fail);
+    }
+
+    .suite-tests {
+      display: flex;
+      flex-direction: column;
+      border-top: var(--border-glass);
+    }
+
+    .test-item {
+      padding: 10px 20px 10px 42px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    }
+
+    .test-item:last-child {
+      border-bottom: none;
+    }
+
+    .test-name {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-pass { color: var(--neon-green); }
+    .icon-fail { color: var(--red-fail); }
+
+    .test-time {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .error-box {
+      margin: 8px 20px 12px 42px;
+      background: var(--red-fail-bg);
+      border-left: 3px solid var(--red-fail);
+      border-radius: 4px;
+      padding: 8px 12px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #FCA5A5;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-logo">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div>
+          <div class="brand-title">Sonora Web Player — Test Runner</div>
+          <div class="brand-subtitle">Automated Test Infrastructure (M1 & M2 Automated Verification)</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-run" class="btn-primary" onclick="runTests()">▶ Esegui Tutti i Test</button>
+        <button id="btn-audio-diag" class="btn-secondary" onclick="toggleAudioDiagnostics()">Attiva Web Audio Live</button>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-card">
+        <div class="stat-label">Totale Test</div>
+        <div id="stat-total" class="stat-value">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Superati</div>
+        <div id="stat-passed" class="stat-value pass">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Falliti</div>
+        <div id="stat-failed" class="stat-value">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Tempo Esecuzione</div>
+        <div id="stat-time" class="stat-value">0ms</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Esito</div>
+        <div id="stat-status" class="stat-value">IN ATTESA</div>
+      </div>
+    </div>
+
+    <div class="progress-container">
+      <div id="progress-bar" class="progress-bar"></div>
+    </div>
+  </header>
+
+  <!-- Live Audio Diagnostics Panel -->
+  <section id="diag-panel" class="diagnostics-panel" style="display: none;">
+    <div class="diagnostics-header">
+      <div class="diagnostics-title">
+        <span>Visualizzatore Spettrale Web Audio API Live (60 FPS)</span>
+      </div>
+      <div>
+        <button class="filter-btn active" onclick="setVisualizerMode('bars')">Spettro Barre Neon</button>
+        <button class="filter-btn" onclick="setVisualizerMode('wave')">Onda Simmetrica</button>
+      </div>
+    </div>
+    <div class="canvas-container">
+      <canvas id="diag-canvas"></canvas>
+    </div>
+  </section>
+
+  <!-- Filter Toolbar -->
+  <div class="toolbar">
+    <div class="filter-group">
+      <button class="filter-btn active" onclick="setFilter('all')">Tutti i Test</button>
+      <button class="filter-btn" onclick="setFilter('tier1')">Tier 1: Features</button>
+      <button class="filter-btn" onclick="setFilter('tier2')">Tier 2: Boundaries</button>
+      <button class="filter-btn" onclick="setFilter('tier3')">Tier 3: Party & Lyrics</button>
+      <button class="filter-btn" onclick="setFilter('tier4')">Tier 4: YouTube</button>
+      <button class="filter-btn" onclick="setFilter('tier5')">Tier 5: Navigation</button>
+      <button class="filter-btn" onclick="setFilter('tier6')">Tier 6: Queue & Timer</button>
+      <button class="filter-btn" onclick="setFilter('tier7')">Tier 7: Auth & Playlists</button>
+      <button class="filter-btn" onclick="setFilter('tier8')">Tier 8: Wrapped & PIN</button>
+      <button class="filter-btn" onclick="setFilter('tier9')">Tier 9: Delta Sync</button>
+      <button class="filter-btn" onclick="setFilter('tier10')">Tier 10: Tab Sync</button>
+      <button class="filter-btn" onclick="setFilter('failed')">Solo Falliti</button>
+    </div>
+    <input type="text" id="search-box" class="search-input" placeholder="Filtra per nome test..." oninput="filterTests()">
+  </div>
+
+  <!-- Test Results Container -->
+  <div id="suites-container" class="suites-container"></div>
+
+  <!-- Scripts -->
+  <script src="./test_framework.js"></script>
+  <script src="./mock_env.js"></script>
+  <script src="./contract_reference.js"></script>
+  <script src="./loader.js"></script>
+  <script src="./tier1_features.test.js"></script>
+  <script src="./tier2_boundaries.test.js"></script>
+  <script src="./tier3_party_lyrics.test.js"></script>
+  <script src="./tier4_youtube_engine.test.js"></script>
+  <script src="./tier5_search_details.test.js"></script>
+  <script src="./tier6_queue_autoplay_timer.test.js"></script>
+  <script src="./tier7_auth_playlist_parity.test.js"></script>
+  <script src="./tier8_party_wrapped_parity.test.js"></script>
+  <script src="./tier9_delta_sync.test.js"></script>
+  <script src="./tier10_tab_sync.test.js"></script>
+  <script src="./tier11_party_seek_wrapped.test.js"></script>
+  <script src="./tier12_pwa_eq_mediasession.test.js"></script>
+
+  <script>
+    // Initialize mock environment
+    MockEnv.setupMockEnvironment(window);
+
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let visualizerMode = 'bars';
+    let animFrameId = null;
+
+    function setFilter(type) {
+      activeFilter = type;
+      document.querySelectorAll('.filter-group .filter-btn').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      renderResults();
+    }
+
+    function filterTests() {
+      searchQuery = document.getElementById('search-box').value.toLowerCase();
+      renderResults();
+    }
+
+    function toggleAudioDiagnostics() {
+      const panel = document.getElementById('diag-panel');
+      const isVisible = panel.style.display !== 'none';
+      panel.style.display = isVisible ? 'none' : 'flex';
+      if (!isVisible) {
+        startLiveVisualizer();
+      } else {
+        if (animFrameId) cancelAnimationFrame(animFrameId);
+      }
+    }
+
+    function setVisualizerMode(mode) {
+      visualizerMode = mode;
+      document.querySelectorAll('#diag-panel .filter-btn').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+    }
+
+    function startLiveVisualizer() {
+      const canvas = document.getElementById('diag-canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.parentElement.clientWidth * window.devicePixelRatio;
+      canvas.height = canvas.parentElement.clientHeight * window.devicePixelRatio;
+
+      let tick = 0;
+      function draw() {
+        tick += 0.05;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (visualizerMode === 'bars') {
+          const numBars = 36;
+          const barWidth = (canvas.width / numBars) * 0.7;
+          const gap = (canvas.width / numBars) * 0.3;
+
+          for (let i = 0; i < numBars; i++) {
+            const h = Math.abs(Math.sin(tick + i * 0.2)) * (canvas.height * 0.8) + 10;
+            const x = i * (barWidth + gap);
+            const y = canvas.height - h;
+
+            const grad = ctx.createLinearGradient(0, canvas.height, 0, y);
+            grad.addColorStop(0, '#1DB954');
+            grad.addColorStop(1, '#1ED760');
+            ctx.fillStyle = grad;
+            ctx.fillRect(x, y, barWidth, h);
+          }
+        } else {
+          ctx.beginPath();
+          ctx.strokeStyle = '#1ED760';
+          ctx.lineWidth = 2 * window.devicePixelRatio;
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = 'rgba(29, 185, 84, 0.6)';
+
+          const centerY = canvas.height / 2;
+          for (let x = 0; x < canvas.width; x += 4) {
+            const delta = Math.sin(tick * 2 + x * 0.02) * (canvas.height * 0.35);
+            if (x === 0) ctx.moveTo(x, centerY + delta);
+            else ctx.lineTo(x, centerY + delta);
+          }
+          ctx.stroke();
+        }
+
+        animFrameId = requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    async function runTests() {
+      const btn = document.getElementById('btn-run');
+      btn.disabled = true;
+      btn.textContent = 'Esecuzione in corso...';
+
+      const framework = TestFramework.framework;
+      const startTime = Date.now();
+
+      const stats = await framework.run();
+      const duration = Date.now() - startTime;
+
+      document.getElementById('stat-total').textContent = stats.total;
+      document.getElementById('stat-passed').textContent = stats.passed;
+      document.getElementById('stat-failed').textContent = stats.failed;
+      if (stats.failed > 0) {
+        document.getElementById('stat-failed').classList.add('fail');
+        document.getElementById('stat-status').textContent = 'FAIL';
+        document.getElementById('stat-status').classList.add('fail');
+      } else {
+        document.getElementById('stat-status').textContent = '100% PASS';
+        document.getElementById('stat-status').classList.add('pass');
+      }
+      document.getElementById('stat-time').textContent = duration + 'ms';
+      document.getElementById('progress-bar').style.width = '100%';
+
+      renderResults();
+
+      btn.disabled = false;
+      btn.textContent = '▶ Esegui di Nuovo';
+    }
+
+    function renderResults() {
+      const container = document.getElementById('suites-container');
+      container.innerHTML = '';
+      const framework = TestFramework.framework;
+
+      for (const suite of framework.suites) {
+        // Filter by tier
+        if (activeFilter === 'tier1' && (!suite.name.includes('Feature') || suite.name.includes('Boundaries'))) continue;
+        if (activeFilter === 'tier2' && !suite.name.includes('Boundaries')) continue;
+        if (activeFilter === 'tier3' && !suite.name.startsWith('M3:')) continue;
+        if (activeFilter === 'tier4' && !suite.name.startsWith('Tier 4:')) continue;
+        if (activeFilter === 'tier5' && !suite.name.startsWith('Tier 5:')) continue;
+        if (activeFilter === 'tier6' && !suite.name.startsWith('Tier 6:')) continue;
+        if (activeFilter === 'tier7' && !suite.name.startsWith('Tier 7:')) continue;
+        if (activeFilter === 'tier8' && !suite.name.startsWith('Tier 8:')) continue;
+        if (activeFilter === 'tier9' && !suite.name.startsWith('Tier 9:')) continue;
+        if (activeFilter === 'tier10' && !suite.name.startsWith('Tier 10:')) continue;
+
+        const filteredTests = suite.tests.filter(t => {
+          if (activeFilter === 'failed' && t.status !== 'failed') return false;
+          if (searchQuery && !t.name.toLowerCase().includes(searchQuery)) return false;
+          return true;
+        });
+
+        if (filteredTests.length === 0) continue;
+
+        const hasFail = filteredTests.some(t => t.status === 'failed');
+        const passCount = filteredTests.filter(t => t.status === 'passed').length;
+
+        const card = document.createElement('div');
+        card.className = `suite-card ${hasFail ? 'has-fail' : ''}`;
+
+        card.innerHTML = `
+          <div class="suite-header" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'none' ? 'flex' : 'none'">
+            <div class="suite-title">
+              <span>${hasFail ? '✖' : '✔'}</span>
+              <span>${suite.name}</span>
+            </div>
+            <div class="suite-badge ${hasFail ? 'badge-fail' : 'badge-pass'}">
+              ${passCount}/${filteredTests.length} PASS
+            </div>
+          </div>
+          <div class="suite-tests">
+            ${filteredTests.map(t => `
+              <div>
+                <div class="test-item">
+                  <div class="test-name">
+                    <span class="${t.status === 'passed' ? 'icon-pass' : 'icon-fail'}">
+                      ${t.status === 'passed' ? '✔' : '✖'}
+                    </span>
+                    <span>${t.name}</span>
+                  </div>
+                  <div class="test-time">${t.durationMs}ms</div>
+                </div>
+                ${t.error ? `<div class="error-box">${t.error.message}\n${t.error.stack || ''}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        `;
+
+        container.appendChild(card);
+      }
+    }
+
+    // Auto-run on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      runTests();
+    });
+  </script>
+</body>
+</html>

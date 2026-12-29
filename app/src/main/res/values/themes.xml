@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The MediaRouter chooser derives its colors from the Activity theme.  A transparent
+      background makes AndroidX ColorUtils throw while opening the Cast dialog on some OEMs.
+    -->
+    <style name="BaseStaveAppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowBackground">#121414</item>
+        <item name="android:colorBackground">#121414</item>
+        <item name="colorBackgroundFloating">#121414</item>
+        <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">#121414</item>
+        <item name="android:navigationBarColor">#121414</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="colorControlNormal">#53E076</item>
+        <item name="colorControlActivated">#53E076</item>
+        <item name="android:colorAccent">#53E076</item>
+    </style>
+
+    <style name="StaveAppTheme" parent="BaseStaveAppTheme" />
+
+</resources>

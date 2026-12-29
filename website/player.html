@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="it" class="dark scroll-smooth" data-theme-profile="immersive">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- API key runtime injection: popolare content="" dal deploy (o lasciare vuoto se il
+       reverse proxy Caddy inietta già X-API-Key). Letta da api.js/party.js. -->
+  <meta name="sonora-api-key" content="">
+  <meta name="sonora-api-base" content="">
+  <title>Sonora Web Player — Lossless Audio Engine</title>
+
+  <!-- PWA Manifest & App Icons -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#060608">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
+
+  <!-- Official Font Stacks: Satoshi + JetBrains Mono + Plus Jakarta Sans + Inter -->
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@900,800,700,600,500,400&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Primary Obsidian Glass & Aurora Design System Stylesheet -->
+  <link rel="stylesheet" href="player.css?v=16">
+
+  <!-- Tailwind CSS via CDN with Sonora Custom Configuration -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Satoshi"', '"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              void: '#060608',
+              surface: '#0d0e13',
+              card: 'rgba(255, 255, 255, 0.03)',
+              high: '#1a1b24',
+              recessed: '#0a0b0e',
+            },
+            accent: {
+              primary: '#FFFFFF',
+              green: '#1DB954',
+              greenBright: '#1ED760',
+              cyan: '#06B6D4',
+              cyanGlow: 'rgba(6, 182, 212, 0.25)',
+              purple: '#A855F7',
+              purpleGlow: 'rgba(168, 85, 247, 0.25)',
+              emerald: '#10B981',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+
+<body class="h-screen h-[100dvh] bg-obsidian-void text-[#E4E2E0] antialiased overflow-hidden flex flex-col selection:bg-emerald-500/20 selection:text-emerald-300">
+
+  <!-- HTML5 Audio Engine Component (HTTP 206 Range Stream Support) -->
+  <audio id="audio-player" preload="auto"></audio>
+
+  <!-- YouTube IFrame Engine Container (Autoplay Warmup & Anti-Throttling Embed) -->
+  <div id="yt-player-wrapper" aria-hidden="true">
+    <div id="yt-player-container"></div>
+  </div>
+
+  <!-- Background Canvas Dinamico Sonora -->
+  <div id="aurora-backdrop" class="aurora-backdrop" data-theme-profile="immersive" aria-hidden="true">
+    <canvas id="ambient-mesh-canvas" class="ambient-mesh-canvas"></canvas>
+    <div class="aurora-vignette"></div>
+    <div class="aurora-orb aurora-orb-1"></div>
+    <div class="aurora-orb aurora-orb-2"></div>
+    <div class="aurora-orb aurora-orb-3"></div>
+  </div>
+
+  <!-- MAIN LAYOUT WRAPPER (Desktop 3-Pane Architecture) -->
+  <div class="flex-1 min-h-0 flex overflow-hidden z-10">
+
+    <!-- 1. LEFT SIDEBAR -->
+    <aside class="sidebar-wrapper flex-shrink-0 flex flex-col justify-between p-4 h-[calc(100vh-94px)]">
+      
+      <div class="flex flex-col gap-5 overflow-hidden">
+        
+        <!-- Brand Header with Official Sonora Geometric Soundwave Logo -->
+        <div class="flex items-center gap-3 px-2 py-1.5 group cursor-pointer" onclick="uiManager.switchView('discover')">
+          <div class="relative w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/30 flex items-center justify-center p-1.5 shadow-lg shadow-emerald-500/10 group-hover:scale-105 transition-transform">
+            <img src="logo.png" alt="Sonora Logo" class="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(29,185,84,0.4)]">
+          </div>
+          <div>
+            <h1 class="text-xl font-extrabold tracking-wider text-white flex items-center gap-1.5">
+              <span>SONORA</span>
+            </h1>
+            <p class="text-[9px] tracking-widest uppercase font-mono text-emerald-400 font-bold">Web Lossless</p>
+          </div>
+        </div>
+
+        <!-- Primary Navigation Links (Stroke 1.5px Minimal Icons) -->
+        <nav class="flex flex-col gap-1 text-sm font-medium">
+          <button id="nav-discover" onclick="sonoraApp.switchView('discover')" class="nav-link-btn active">
+            <i data-lucide="compass" class="w-4 h-4 text-emerald-400"></i>
+            <span>Scopri</span>
+          </button>
+          <button id="nav-search" onclick="sonoraApp.switchView('search'); document.getElementById('global-search-input').focus();" class="nav-link-btn">
+            <i data-lucide="search" class="w-4 h-4 text-white/60"></i>
+            <span>Cerca</span>
+          </button>
+          <button id="nav-party" onclick="sonoraApp.switchView('party')" class="nav-link-btn">
+            <i data-lucide="radio" class="w-4 h-4 text-purple-400"></i>
+            <span>Sonora Party</span>
+            <span class="ml-auto badge-pill badge-live text-[8px] py-0.5 px-2">LIVE</span>
+          </button>
+          <button id="nav-community" onclick="sonoraApp.switchView('community')" class="nav-link-btn">
+            <i data-lucide="users" class="w-4 h-4 text-sky-400"></i>
+            <span>Community & Amici</span>
+            <span id="nav-community-badge" class="hidden ml-auto badge-pill badge-live text-[8px] py-0.5 px-2">0</span>
+          </button>
+          <button id="nav-library" onclick="sonoraApp.switchView('library')" class="nav-link-btn">
+            <i data-lucide="library" class="w-4 h-4 text-white/60"></i>
+            <span>La tua Libreria</span>
+          </button>
+          <button id="nav-wrapped" onclick="sonoraApp.switchView('wrapped')" class="nav-link-btn">
+            <i data-lucide="bar-chart-2" class="w-4 h-4 text-cyan-400"></i>
+            <span>Sonora Wrapped</span>
+            <span class="ml-auto badge-pill badge-pro text-[8px] py-0.5 px-2">STATS</span>
+          </button>
+          <button id="nav-settings" onclick="sonoraApp.switchView('settings')" class="nav-link-btn">
+            <i data-lucide="sliders" class="w-4 h-4 text-emerald-400"></i>
+            <span>Audiofilo & DSP</span>
+          </button>
+        </nav>
+
+        <div class="h-[1px] bg-white/[0.06] my-1"></div>
+
+        <!-- Library Section (Playlists & Favorites) -->
+        <div class="flex flex-col gap-2 overflow-hidden">
+          <div class="flex items-center justify-between px-2 text-[10px] font-bold uppercase tracking-wider text-white/40">
+            <span>Playlists</span>
+            <div class="flex items-center gap-1">
+              <button onclick="sonoraApp.openImportPlaylistModal()" class="w-5 h-5 rounded-md hover:bg-white/10 flex items-center justify-center text-white/60 hover:text-white transition-colors" title="Importa Playlist">
+                <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+              </button>
+              <button onclick="uiManager.promptCreatePlaylist()" class="w-5 h-5 rounded-md hover:bg-white/10 flex items-center justify-center text-white/60 hover:text-white transition-colors" title="Crea Playlist">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Brani Preferiti Button -->
+          <button onclick="uiManager.switchView('favorites')" class="w-full text-white/80 hover:text-white rounded-xl px-2.5 py-2 flex items-center gap-3 transition-all hover:bg-white/5 text-left group">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-600 flex items-center justify-center text-black shadow-md flex-shrink-0 group-hover:scale-105 transition-transform">
+              <i data-lucide="heart" class="w-4 h-4 fill-black"></i>
+            </div>
+            <div class="overflow-hidden">
+              <p class="text-xs font-semibold truncate text-white">Brani Preferiti</p>
+              <p id="sidebar-fav-count" class="text-[10px] text-white/40 font-mono">0 brani</p>
+            </div>
+          </button>
+
+          <!-- Dynamic User Playlists Container with Smoked Glass Slim Scrollbar -->
+          <div id="sidebar-playlists-list" class="flex flex-col gap-1 overflow-y-auto max-h-40 pr-1">
+            <!-- Popolato dinamicamente da app.js -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Sidebar Footer (PWA Installer & Profile) -->
+      <div class="flex flex-col gap-2.5 pt-3 border-t border-white/[0.06]">
+        
+        <!-- PWA Install Button (Conditional) -->
+        <button id="btn-install-pwa" class="hidden w-full py-2 px-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/20 transition-all flex items-center justify-center gap-2">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Installa Sonora Desktop</span>
+        </button>
+
+        <!-- User Profile Pill -->
+        <div id="sidebar-profile-pill" onclick="uiManager.openAuthModal()" class="flex items-center justify-between p-2 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/[0.06] cursor-pointer transition-all">
+          <div class="flex items-center gap-2.5 overflow-hidden">
+            <div class="profile-avatar-wrapper flex-shrink-0">
+              <img id="sidebar-avatar-img" src="logo.png" alt="Avatar" class="profile-avatar-img">
+            </div>
+            <div class="overflow-hidden text-left">
+              <p id="sidebar-user-name" class="text-xs font-bold text-white truncate">Accedi a Sonora</p>
+              <p id="sidebar-user-tier" class="text-[10px] text-emerald-400 font-mono">Modalità Free</p>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-white/40"></i>
+        </div>
+
+      </div>
+
+    </aside>
+
+    <!-- Backdrop del drawer di navigazione mobile -->
+    <div id="mobile-nav-backdrop" class="hidden" onclick="sonoraApp.toggleMobileNav(false)"></div>
+
+    <!-- 2. MAIN VIEWPORT -->
+    <div class="flex-1 min-h-0 flex flex-col h-[calc(100vh-94px)] overflow-hidden">
+      
+      <!-- Top Navigation Header Bar with Shimmer Loading & Profile Menu -->
+      <header class="header-topbar px-3.5 sm:px-8 flex items-center justify-between gap-2.5 sm:gap-6 flex-shrink-0">
+
+        <!-- Mobile navigation toggle (visibile solo <=768px) -->
+        <button
+          id="btn-mobile-nav"
+          type="button"
+          class="mobile-only w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.06] items-center justify-center text-white/80 transition-all btn-press flex-shrink-0"
+          onclick="sonoraApp.toggleMobileNav()"
+          aria-label="Apri menu di navigazione"
+        >
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+
+        <!-- Search Input Bar with Ctrl+K Hint, Quick Clear (✕) & Linear Shimmer Loading -->
+        <div class="search-wrapper max-w-xs sm:max-w-md w-full">
+          <i data-lucide="search" class="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input 
+            id="global-search-input"
+            type="text" 
+            placeholder="Cerca brani, artisti o album..." 
+            class="search-input"
+            autocomplete="off"
+          >
+          <button id="search-clear-btn" class="search-clear-btn hidden" title="Cancella ricerca" onclick="UIEnhancements.clearSearch()">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+          <span class="search-kbd-badge hidden sm:inline-block">Ctrl+K</span>
+          <div id="search-loading-shimmer" class="search-loading-shimmer"></div>
+        </div>
+
+        <!-- Right Header Status Items -->
+        <div class="flex items-center gap-2 sm:gap-3 relative flex-shrink-0">
+          
+          <!-- Visual Theme Profile Switcher Button (Immersive, Balanced, Classic) -->
+          <button 
+            id="btn-theme-profile" 
+            class="hidden md:flex px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-semibold text-white/80 items-center gap-2 transition-all btn-press"
+            data-tooltip="Cambia Profilo Grafico"
+          >
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span id="theme-profile-badge" class="hidden xl:inline text-[11px] font-mono">Aurora Immersivo ✨</span>
+          </button>
+
+          <!-- Pro Entitlement Badge -->
+          <span id="header-pro-badge" class="hidden sm:inline-flex badge-pill badge-pro shadow-sm cursor-pointer" onclick="uiManager.switchView('settings')" data-tooltip="Stato Sonora Pro">
+            <span>Sonora Pro</span> 👑
+          </span>
+
+          <!-- Audio FFT Visualizer Toggle -->
+          <button 
+            id="btn-visualizer-toggle" 
+            class="hidden lg:flex w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.06] items-center justify-center text-white/70 hover:text-white transition-all btn-press" 
+            data-tooltip="Visualizzatore FFT"
+          >
+            <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+          </button>
+
+          <!-- Lyrics Karaoke Quick Toggle -->
+          <button 
+            id="btn-lyrics-toggle"
+            onclick="uiManager.switchView('lyrics')" 
+            class="hidden lg:flex w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.06] items-center justify-center text-white/70 hover:text-white transition-all btn-press" 
+            data-tooltip="Testi Karaoke Sincronizzati"
+          >
+            <i data-lucide="mic-2" class="w-4 h-4 text-purple-400"></i>
+          </button>
+
+          <!-- TopBar User Profile with Miniature Rounded Avatar & Glowing Pro Ring -->
+          <div class="relative">
+            <button 
+              id="btn-topbar-profile"
+              onclick="sonoraApp.handleProfileClick()" 
+              class="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all btn-press"
+              data-tooltip="Profilo & Impostazioni"
+            >
+              <div id="topbar-avatar-ring" class="profile-avatar-wrapper flex-shrink-0 w-7 h-7">
+                <img id="topbar-avatar-img" src="logo.png" alt="Avatar" class="profile-avatar-img">
+              </div>
+              <span id="topbar-user-name" class="text-xs font-semibold text-white max-w-[90px] truncate">Accedi</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-white/50"></i>
+            </button>
+
+            <!-- Context Menu Dropdown with smooth cubic-bezier animation -->
+            <div id="profile-context-menu" class="profile-dropdown-menu hidden">
+              <div class="p-2 border-b border-white/[0.08] mb-1">
+                <p id="menu-user-display" class="text-xs font-bold text-white truncate">Ospite Sonora</p>
+                <p id="menu-user-tier" class="text-[10px] font-mono text-emerald-400">Modalità Free</p>
+              </div>
+              <!-- Guest Login Action (Visible when unauthenticated) -->
+              <button id="menu-login-btn" class="profile-menu-item" onclick="UIEnhancements.toggleProfileDropdown(); uiManager.openAuthModal();">
+                <i data-lucide="log-in" class="w-4 h-4 text-emerald-400"></i>
+                <span class="font-bold text-emerald-400">Accedi o Registrati</span>
+              </button>
+              <!-- Authenticated User Actions -->
+              <button id="menu-account-btn" class="profile-menu-item hidden" onclick="UIEnhancements.toggleProfileDropdown(); uiManager.openAuthModal();">
+                <i data-lucide="user" class="w-4 h-4 text-white/70"></i>
+                <span>Gestione Account</span>
+              </button>
+              <button id="menu-edit-profile-btn" class="profile-menu-item hidden" onclick="UIEnhancements.toggleProfileDropdown(); sonoraApp.openEditProfileModal();">
+                <i data-lucide="edit-3" class="w-4 h-4 text-sky-400"></i>
+                <span>Modifica Profilo & Avatar</span>
+              </button>
+              <button class="profile-menu-item" onclick="UIEnhancements.toggleProfileDropdown(); sonoraApp.openRedeemProModal();">
+                <i data-lucide="crown" class="w-4 h-4 text-purple-400"></i>
+                <span>Riscatta Sonora Pro</span>
+              </button>
+              <button class="profile-menu-item" onclick="UIEnhancements.toggleProfileDropdown(); uiManager.switchView('settings');">
+                <i data-lucide="sliders" class="w-4 h-4 text-emerald-400"></i>
+                <span>DSP & Audiofilo</span>
+              </button>
+              <div id="menu-divider" class="h-[1px] bg-white/[0.06] my-1 hidden"></div>
+              <button id="menu-logout-btn" class="profile-menu-item danger hidden" onclick="UIEnhancements.toggleProfileDropdown(); sonoraAPI.logout();">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span>Disconnetti</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </header>
+
+      <!-- Dynamic Content Views Container -->
+      <main id="main-content-viewport" class="flex-1 overflow-y-auto px-3.5 sm:px-8 py-4 sm:py-6 space-y-6 sm:space-y-8">
+        
+        <!-- VIEW: DISCOVER / HOME (Default) -->
+        <div id="view-discover" class="space-y-8 view-enter-active">
+          
+          <!-- Hero Banner Section -->
+          <div class="hero-glass-banner">
+            <div class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div>
+                <div class="badge-pill badge-lossless mb-2">
+                  AUDIOFILO • DSP 24-BIT / 44.1KHZ
+                </div>
+                <h2 id="hero-greeting" class="text-3xl font-black text-white tracking-tight">Benvenuto su Sonora</h2>
+                <p class="text-sm text-white/60 mt-1 max-w-xl">
+                  Streaming audio ultra-rapido con motore lossless, sincronizzazione multi-device e resa studio-grade.
+                </p>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <button onclick="uiManager.playDailyMix()" class="px-6 py-3 rounded-full bg-white text-black font-extrabold text-xs uppercase tracking-wider hover:bg-slate-100 hover:scale-105 transition-all shadow-lg shadow-white/20 flex items-center gap-2 btn-press">
+                  <i data-lucide="play" class="w-4 h-4 fill-black"></i>
+                  <span>Riproduci Mix Quotidiano</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top Classifiche Ufficiali Deezer (IT 1116187241 & Global 3155776842) -->
+          <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-lg font-black text-white tracking-wide flex items-center gap-2">
+                  <span id="charts-heading-title">Top 50 Classifiche Ufficiali</span>
+                  <span id="charts-badge-text" class="badge-pill badge-lossless text-[10px]">LIVE IT</span>
+                </h3>
+                <p id="charts-subheading-text" class="text-xs text-white/50">Classifica ufficiale Deezer Italia (ID 1116187241) • 50 brani completi</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex items-center bg-white/[0.04] p-1 rounded-xl border border-white/[0.08] text-xs font-semibold">
+                  <button id="btn-chart-it" onclick="sonoraApp.loadCharts('IT')" class="px-3 py-1.5 rounded-lg bg-emerald-500 text-black font-bold flex items-center gap-1.5">
+                    <span>🇮🇹 Italia</span>
+                  </button>
+                  <button id="btn-chart-global" onclick="sonoraApp.loadCharts('GLOBAL')" class="px-3 py-1.5 rounded-lg text-white/60 hover:text-white flex items-center gap-1.5">
+                    <span>🌍 Global</span>
+                  </button>
+                </div>
+                <button onclick="sonoraApp.loadCharts(sonoraApp.currentChartCountry)" class="w-8 h-8 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] flex items-center justify-center text-emerald-400 transition-all border border-white/[0.06]" title="Aggiorna classifica">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Charts Container: Griglia a 3 colonne con Skeleton Pre-loaders per Zero CLS -->
+            <div id="italian-charts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <!-- Initial Shimmer Skeleton Loaders -->
+              <div class="skeleton-track-row animate-pulse">
+                <div class="w-12 h-12 rounded-xl skeleton-shimmer flex-shrink-0"></div>
+                <div class="flex-1 space-y-2">
+                  <div class="h-3.5 w-3/5 rounded-md skeleton-shimmer"></div>
+                  <div class="h-2.5 w-2/5 rounded-md skeleton-shimmer"></div>
+                </div>
+                <div class="h-3 w-8 rounded-md skeleton-shimmer"></div>
+              </div>
+              <div class="skeleton-track-row animate-pulse">
+                <div class="w-12 h-12 rounded-xl skeleton-shimmer flex-shrink-0"></div>
+                <div class="flex-1 space-y-2">
+                  <div class="h-3.5 w-3/5 rounded-md skeleton-shimmer"></div>
+                  <div class="h-2.5 w-2/5 rounded-md skeleton-shimmer"></div>
+                </div>
+                <div class="h-3 w-8 rounded-md skeleton-shimmer"></div>
+              </div>
+              <div class="skeleton-track-row animate-pulse">
+                <div class="w-12 h-12 rounded-xl skeleton-shimmer flex-shrink-0"></div>
+                <div class="flex-1 space-y-2">
+                  <div class="h-3.5 w-3/5 rounded-md skeleton-shimmer"></div>
+                  <div class="h-2.5 w-2/5 rounded-md skeleton-shimmer"></div>
+                </div>
+                <div class="h-3 w-8 rounded-md skeleton-shimmer"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- I tuoi Mix Quotidiani (Bento Grid) -->
+          <section id="daily-mixes-section" class="space-y-4">
+            <div>
+              <h3 class="text-lg font-black text-white tracking-wide">I tuoi Mix Quotidiani</h3>
+              <p class="text-xs text-white/50">Scalette dinamiche generate in base ai tuoi generi preferiti</p>
+            </div>
+
+            <div id="daily-mixes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <!-- Initial Shimmer Skeleton Loaders per Zero CLS -->
+              <div class="glass-card p-4 rounded-2xl flex flex-col gap-3 animate-pulse">
+                <div class="aspect-video rounded-xl skeleton-shimmer"></div>
+                <div class="space-y-2">
+                  <div class="h-4 w-3/4 rounded skeleton-shimmer"></div>
+                  <div class="h-3 w-1/2 rounded skeleton-shimmer"></div>
+                </div>
+              </div>
+              <div class="glass-card p-4 rounded-2xl flex flex-col gap-3 animate-pulse">
+                <div class="aspect-video rounded-xl skeleton-shimmer"></div>
+                <div class="space-y-2">
+                  <div class="h-4 w-3/4 rounded skeleton-shimmer"></div>
+                  <div class="h-3 w-1/2 rounded skeleton-shimmer"></div>
+                </div>
+              </div>
+              <div class="glass-card p-4 rounded-2xl flex flex-col gap-3 animate-pulse">
+                <div class="aspect-video rounded-xl skeleton-shimmer"></div>
+                <div class="space-y-2">
+                  <div class="h-4 w-3/4 rounded skeleton-shimmer"></div>
+                  <div class="h-3 w-1/2 rounded skeleton-shimmer"></div>
+                </div>
+              </div>
+              <div class="glass-card p-4 rounded-2xl flex flex-col gap-3 animate-pulse">
+                <div class="aspect-video rounded-xl skeleton-shimmer"></div>
+                <div class="space-y-2">
+                  <div class="h-4 w-3/4 rounded skeleton-shimmer"></div>
+                  <div class="h-3 w-1/2 rounded skeleton-shimmer"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- VIEW: SEARCH (State A: Search Home, State B: Categorized Results) -->
+        <div id="view-search" class="hidden space-y-6">
+          
+          <!-- State A: Empty Query (Search Home with Recent Searches & Sfoglia Tutto) -->
+          <div id="search-home-state" class="space-y-8">
+            <!-- Recent Searches -->
+            <div id="search-recent-section" class="hidden space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black text-white tracking-wide flex items-center gap-2">
+                  <i data-lucide="history" class="w-4 h-4 text-emerald-400"></i>
+                  <span>Ricerche Recenti</span>
+                </h3>
+                <button onclick="sonoraApp.clearAllRecentSearches()" class="text-xs font-semibold text-white/40 hover:text-white/80 transition-colors">
+                  Cancella cronologia
+                </button>
+              </div>
+              <div id="search-recent-chips" class="flex flex-wrap gap-2">
+                <!-- Injected dynamically by app.js -->
+              </div>
+            </div>
+
+            <!-- Sfoglia Tutto: Generi, Moods & Decadi -->
+            <div class="space-y-6">
+              <div>
+                <h3 class="text-xl font-black text-white tracking-tight">Sfoglia Tutto</h3>
+                <p class="text-xs text-white/50">Esplora per genere musicale, stato d'animo ed epoca</p>
+              </div>
+
+              <!-- Generi -->
+              <div class="space-y-3">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-white/40">Generi Popolari</h4>
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3" id="search-genres-grid">
+                  <!-- Injected dynamically -->
+                </div>
+              </div>
+
+              <!-- Moods -->
+              <div class="space-y-3">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-white/40">Moods & Attività</h4>
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3" id="search-moods-grid">
+                  <!-- Injected dynamically -->
+                </div>
+              </div>
+
+              <!-- Decadi -->
+              <div class="space-y-3">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-white/40">Epoche Musicali</h4>
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3" id="search-decades-grid">
+                  <!-- Injected dynamically -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- State B: Active Query Results -->
+          <div id="search-results-state" class="hidden space-y-6">
+            <!-- Filter Pills -->
+            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+              <button id="search-filter-all" onclick="sonoraApp.setSearchFilter('all')" class="search-chip active">Tutto</button>
+              <button id="search-filter-tracks" onclick="sonoraApp.setSearchFilter('tracks')" class="search-chip">Brani</button>
+              <button id="search-filter-artists" onclick="sonoraApp.setSearchFilter('artists')" class="search-chip">Artisti</button>
+              <button id="search-filter-albums" onclick="sonoraApp.setSearchFilter('albums')" class="search-chip">Album</button>
+            </div>
+
+            <!-- Top Result Card (Hero) -->
+            <div id="search-top-result-container" class="hidden space-y-3">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-white/40">Risultato Principale</h3>
+              <div id="search-top-result-card" class="glass-card p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center gap-5 cursor-pointer hover:bg-white/[0.08] transition-all group">
+                <!-- Injected dynamically -->
+              </div>
+            </div>
+
+            <!-- Section 1: Brani -->
+            <div id="search-section-tracks" class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white tracking-wide">Brani</h3>
+                <span id="search-tracks-count" class="text-xs font-mono text-white/40"></span>
+              </div>
+              <div id="search-tracks-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <!-- Track rows -->
+              </div>
+            </div>
+
+            <!-- Section 2: Artisti -->
+            <div id="search-section-artists" class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white tracking-wide">Artisti</h3>
+                <span id="search-artists-count" class="text-xs font-mono text-white/40"></span>
+              </div>
+              <div id="search-artists-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                <!-- Artist circular cards -->
+              </div>
+            </div>
+
+            <!-- Section 3: Album -->
+            <div id="search-section-albums" class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white tracking-wide">Album</h3>
+                <span id="search-albums-count" class="text-xs font-mono text-white/40"></span>
+              </div>
+              <div id="search-albums-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                <!-- Album square cards -->
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- VIEW: CATEGORY / GENRE EXPLORATION -->
+        <div id="view-category" class="hidden space-y-8">
+          <div class="flex items-center gap-3">
+            <button onclick="sonoraApp.navigateBack()" class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-xs font-semibold text-white/80 hover:text-white flex items-center gap-2 transition-all">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+              <span>Indietro</span>
+            </button>
+          </div>
+
+          <!-- Category Hero Banner -->
+          <div id="category-hero-card" class="relative rounded-3xl overflow-hidden min-h-[220px] flex items-end p-6 sm:p-8 border border-white/[0.08] shadow-2xl">
+            <div id="category-hero-bg" class="absolute inset-0 bg-gradient-to-br from-purple-700 via-indigo-900 to-black opacity-90 transition-all duration-500"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-obsidian-void via-black/40 to-transparent pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col md:flex-row items-start md:items-end justify-between gap-6 w-full">
+              <div class="flex items-center gap-5">
+                <div id="category-icon-wrapper" class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-white shadow-2xl flex-shrink-0">
+                  <i id="category-hero-icon" data-lucide="music" class="w-10 h-10 sm:w-12 sm:h-12 text-white"></i>
+                </div>
+                <div class="space-y-1.5">
+                  <span id="category-type-badge" class="badge-pill badge-lossless text-[10px] uppercase font-bold tracking-wider">GENERE MUSICALE</span>
+                  <h2 id="category-title" class="text-3xl sm:text-5xl font-black text-white tracking-tight">Categoria</h2>
+                  <p id="category-subtitle" class="text-xs sm:text-sm text-white/70 font-medium">Esplora i brani più popolari e le migliori playlist della categoria</p>
+                </div>
+              </div>
+
+              <!-- Category Action Buttons -->
+              <div class="flex items-center gap-3 flex-wrap">
+                <button id="btn-play-category-all" onclick="sonoraApp.playCategoryTracks(false)" class="px-7 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20 btn-press">
+                  <i data-lucide="play" class="w-4 h-4 fill-black"></i>
+                  <span>Riproduci Tutto</span>
+                </button>
+                <button onclick="sonoraApp.playCategoryTracks(true)" class="px-5 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 btn-press">
+                  <i data-lucide="shuffle" class="w-4 h-4 text-emerald-400"></i>
+                  <span>Shuffle</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 1: Brani in Evidenza -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xl font-black text-white tracking-tight flex items-center gap-2">
+                <i data-lucide="flame" class="w-5 h-5 text-amber-400"></i>
+                <span>Brani Più Popolari</span>
+              </h3>
+              <span id="category-tracks-count" class="text-xs font-mono text-white/40"></span>
+            </div>
+            <div id="category-tracks-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <!-- Injected dynamically -->
+            </div>
+          </div>
+
+          <!-- Section 2: Playlist in Evidenza -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xl font-black text-white tracking-tight flex items-center gap-2">
+                <i data-lucide="list-music" class="w-5 h-5 text-emerald-400"></i>
+                <span>Playlist & Raccolte Curate</span>
+              </h3>
+              <span id="category-playlists-count" class="text-xs font-mono text-white/40"></span>
+            </div>
+            <div id="category-playlists-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              <!-- Injected dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: ARTIST PROFILE -->
+        <div id="view-artist" class="hidden space-y-8">
+          <div class="flex items-center gap-3">
+            <button onclick="sonoraApp.navigateBack()" class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-xs font-semibold text-white/80 hover:text-white flex items-center gap-2 transition-all">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+              <span>Indietro</span>
+            </button>
+          </div>
+
+          <!-- Artist Hero Banner -->
+          <div class="relative rounded-3xl overflow-hidden min-h-[260px] flex items-end p-8 bg-gradient-to-t from-black/90 via-black/40 to-transparent border border-white/[0.06]">
+            <div id="artist-hero-bg" class="absolute inset-0 bg-cover bg-center blur-md opacity-40 scale-105 pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-obsidian-void via-black/50 to-transparent pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col md:flex-row items-center md:items-end gap-6 text-center md:text-left">
+              <img id="artist-profile-avatar" src="logo.png" alt="Avatar Artista" class="w-36 h-36 rounded-full object-cover shadow-2xl border-2 border-white/20">
+              <div class="space-y-2">
+                <div class="flex items-center justify-center md:justify-start gap-2">
+                  <span class="badge-pill badge-lossless text-[10px] flex items-center gap-1">
+                    <i data-lucide="check-circle" class="w-3 h-3 text-emerald-400"></i>
+                    <span>ARTISTA VERIFICATO</span>
+                  </span>
+                </div>
+                <h2 id="artist-profile-name" class="text-4xl md:text-5xl font-black text-white tracking-tight">Nome Artista</h2>
+                <p id="artist-profile-fans" class="text-xs font-mono text-white/60">0 ascoltatori mensili</p>
+                <div class="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
+                  <button id="btn-play-artist-top" onclick="sonoraApp.playArtistTopTracks()" class="px-7 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20 btn-press">
+                    <i data-lucide="play" class="w-4 h-4 fill-black"></i>
+                    <span>Riproduci</span>
+                  </button>
+                  <button id="btn-follow-artist" onclick="sonoraApp.toggleFollowCurrentArtist()" class="px-5 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 btn-press">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    <span id="btn-follow-artist-label">Segui</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Popular Tracks (Top 10) -->
+          <div class="space-y-4">
+            <h3 class="text-xl font-black text-white tracking-tight">Brani Più Popolari</h3>
+            <div id="artist-top-tracks-list" class="flex flex-col gap-1.5">
+              <!-- Top tracks injected here -->
+            </div>
+          </div>
+
+          <!-- Discography (Albums & Singles) -->
+          <div class="space-y-4">
+            <h3 class="text-xl font-black text-white tracking-tight">Discografia</h3>
+            <div id="artist-albums-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              <!-- Discography albums injected here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: ALBUM DETAIL -->
+        <div id="view-album" class="hidden space-y-8">
+          <div class="flex items-center gap-3">
+            <button onclick="sonoraApp.navigateBack()" class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-xs font-semibold text-white/80 hover:text-white flex items-center gap-2 transition-all">
+              <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+              <span>Indietro</span>
+            </button>
+          </div>
+
+          <!-- Album Hero Banner -->
+          <div class="flex flex-col md:flex-row items-center md:items-end gap-6 p-6 rounded-3xl glass-card border border-white/[0.06]">
+            <img id="album-detail-cover" src="logo.png" alt="Album Cover" class="w-44 h-44 rounded-2xl object-cover shadow-2xl border border-white/10 flex-shrink-0">
+            <div class="space-y-2 text-center md:text-left overflow-hidden">
+              <span class="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-bold">ALBUM</span>
+              <h2 id="album-detail-title" class="text-3xl md:text-4xl font-black text-white tracking-tight truncate">Titolo Album</h2>
+              <p class="text-sm text-white/80 flex flex-wrap items-center justify-center md:justify-start gap-2">
+                <span id="album-detail-artist" class="font-bold hover:underline cursor-pointer text-white">Artista</span>
+                <span class="text-white/40">•</span>
+                <span id="album-detail-year" class="text-white/60">2026</span>
+                <span class="text-white/40">•</span>
+                <span id="album-detail-count" class="text-white/60">0 brani</span>
+                <span class="text-white/40">•</span>
+                <span id="album-detail-duration" class="font-mono text-white/60">0 min</span>
+              </p>
+              <div class="pt-3 flex flex-wrap items-center justify-center md:justify-start gap-3">
+                <button onclick="sonoraApp.playCurrentAlbumAll()" class="px-7 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/20 btn-press">
+                  <i data-lucide="play" class="w-4 h-4 fill-black"></i>
+                  <span>Riproduci Album</span>
+                </button>
+                <button id="btn-save-album" onclick="sonoraApp.toggleSaveCurrentAlbum()" class="px-5 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 btn-press">
+                  <i data-lucide="bookmark" class="w-4 h-4"></i>
+                  <span id="btn-save-album-label">Salva Album</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Numbered Tracklist -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between pb-2 border-b border-white/[0.06] text-xs font-bold uppercase tracking-wider text-white/40 px-3">
+              <span class="w-8 text-center">#</span>
+              <span class="flex-1">Titolo</span>
+              <span class="w-16 text-right"><i data-lucide="clock" class="w-3.5 h-3.5 inline-block"></i></span>
+            </div>
+            <div id="album-tracks-list" class="flex flex-col gap-1">
+              <!-- Numbered tracks injected here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW: FAVORITES & LIBRARY -->
+        <div id="view-library" class="hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-white/[0.06]">
+            <div>
+              <button id="btn-back-to-library" onclick="sonoraApp.openFavoritesView()" class="hidden mb-2 text-xs font-semibold text-white/60 hover:text-white flex items-center gap-1.5 transition-colors">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                <span>Torna alla tua Libreria</span>
+              </button>
+              <span id="library-view-badge" class="text-xs font-mono text-emerald-400 uppercase tracking-widest font-bold">Libreria Personale</span>
+              <h2 id="library-view-title" class="text-3xl font-black text-white tracking-tight mt-1">La tua Libreria</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <!-- Playlist Action Toolbar (visibile solo su playlist custom) -->
+              <div id="playlist-action-toolbar" class="hidden flex flex-wrap items-center gap-2">
+                <button id="btn-toggle-playlist-public" onclick="sonoraApp.toggleCurrentPlaylistPublic()" class="p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-white/80 hover:text-emerald-400 transition-all text-xs flex items-center gap-1.5" title="Visibilità Playlist (Pubblica/Privata)">
+                  <i data-lucide="globe" class="w-4 h-4"></i>
+                  <span id="btn-toggle-playlist-public-label" class="hidden sm:inline">Pubblica</span>
+                </button>
+                <button id="btn-duplicate-playlist" onclick="sonoraApp.duplicateCurrentPlaylist()" class="p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-white/80 hover:text-white transition-all text-xs flex items-center gap-1.5" title="Duplica Playlist">
+                  <i data-lucide="copy" class="w-4 h-4"></i>
+                  <span class="hidden sm:inline">Duplica</span>
+                </button>
+                <button id="btn-queue-playlist" onclick="sonoraApp.sendCurrentPlaylistToQueue()" class="p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-white/80 hover:text-purple-300 transition-all text-xs flex items-center gap-1.5" title="Invia Playlist in Coda / Party">
+                  <i data-lucide="list-plus" class="w-4 h-4"></i>
+                  <span class="hidden sm:inline">In Coda</span>
+                </button>
+                <button id="btn-share-playlist" onclick="sonoraApp.shareCurrentPlaylist()" class="p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-white/80 hover:text-sky-400 transition-all text-xs flex items-center gap-1.5" title="Condividi Playlist">
+                  <i data-lucide="share-2" class="w-4 h-4"></i>
+                  <span class="hidden sm:inline">Condividi</span>
+                </button>
+                <button id="btn-rename-playlist" onclick="app.promptRenameCurrentPlaylist()" class="p-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-white/80 hover:text-white transition-all text-xs flex items-center gap-1.5" title="Rinomina Playlist">
+                  <i data-lucide="edit-3" class="w-4 h-4"></i>
+                  <span class="hidden sm:inline">Rinomina</span>
+                </button>
+                <button id="btn-delete-playlist" onclick="app.deleteCurrentPlaylist()" class="p-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-rose-300 transition-all text-xs flex items-center gap-1.5" title="Elimina Playlist">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  <span class="hidden sm:inline">Elimina</span>
+                </button>
+              </div>
+              <button onclick="audioManager.playAllInView()" class="px-5 py-2.5 rounded-full bg-white text-black font-extrabold text-xs uppercase flex items-center gap-2 hover:bg-slate-100 transition-all btn-press shadow-lg shadow-white/10">
+                <i data-lucide="play" class="w-4 h-4 fill-black"></i>
+                <span>Ascolta Tutti</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- LIBRARY FILTER TABS & INTERNAL SEARCH / SORT BAR (Android LibraryScreen Parity) -->
+          <div id="library-filters-bar" class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+              <button id="lib-tab-all" onclick="sonoraApp.setLibraryTab('all')" class="search-chip active">Tutto</button>
+              <button id="lib-tab-playlists" onclick="sonoraApp.setLibraryTab('playlists')" class="search-chip">Playlist</button>
+              <button id="lib-tab-favorites" onclick="sonoraApp.setLibraryTab('favorites')" class="search-chip">Preferiti</button>
+              <button id="lib-tab-artists" onclick="sonoraApp.setLibraryTab('artists')" class="search-chip">Artisti Seguiti</button>
+              <button id="lib-tab-albums" onclick="sonoraApp.setLibraryTab('albums')" class="search-chip">Album Salvati</button>
+              <button id="lib-tab-offline" onclick="sonoraApp.setLibraryTab('offline')" class="search-chip">Offline</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1 sm:w-52">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input id="library-search-input" type="search" placeholder="Cerca in libreria..." oninput="sonoraApp.handleLibrarySearch(this.value)" class="w-full h-9 pl-8 pr-3 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-emerald-400">
+              </div>
+              <select id="library-sort-select" onchange="sonoraApp.handleLibrarySort(this.value)" aria-label="Ordina libreria" class="h-9 px-3 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs font-semibold text-white/80 focus:outline-none focus:border-emerald-400">
+                <option value="recent" class="bg-[#121414]">Recenti</option>
+                <option value="az" class="bg-[#121414]">A-Z</option>
+                <option value="count" class="bg-[#121414]">Più brani</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- SEZIONE PLAYLIST DELLA LIBRERIA -->
+          <div id="library-playlists-section" class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-mono font-bold text-white/70 uppercase tracking-widest flex items-center gap-2">
+                <i data-lucide="list-music" class="w-4 h-4 text-emerald-400"></i>
+                <span>Le tue Playlist</span>
+              </h3>
+              <div class="flex items-center gap-2">
+                <button onclick="sonoraApp.openImportPlaylistModal()" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-semibold text-white/90 flex items-center gap-1.5 transition-all">
+                  <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+                  <span>Importa Playlist</span>
+                </button>
+                <button onclick="sonoraApp.promptCreatePlaylist()" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-xs font-semibold text-white/90 flex items-center gap-1.5 transition-all">
+                  <i data-lucide="plus" class="w-3.5 h-3.5 text-emerald-400"></i>
+                  <span>Nuova Playlist</span>
+                </button>
+              </div>
+            </div>
+            <div id="library-playlists-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+              <!-- Popolato dinamicamente -->
+            </div>
+          </div>
+
+          <!-- SEZIONE ARTISTI SEGUITI -->
+          <div id="library-artists-section" class="hidden space-y-3 pt-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-mono font-bold text-white/70 uppercase tracking-widest flex items-center gap-2">
+                <i data-lucide="user-check" class="w-4 h-4 text-sky-400"></i>
+                <span>Artisti che segui</span>
+              </h3>
+            </div>
+            <div id="library-artists-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              <!-- Popolato dinamicamente -->
+            </div>
+          </div>
+
+          <!-- SEZIONE ALBUM SALVATI -->
+          <div id="library-albums-section" class="hidden space-y-3 pt-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-mono font-bold text-white/70 uppercase tracking-widest flex items-center gap-2">
+                <i data-lucide="disc" class="w-4 h-4 text-purple-400"></i>
+                <span>Album salvati</span>
+              </h3>
+            </div>
+            <div id="library-albums-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+              <!-- Popolato dinamicamente -->
+            </div>
+          </div>
+
+          <!-- SEZIONE BRANI SCARICATI OFFLINE -->
+          <div id="library-offline-section" class="hidden space-y-3 pt-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-mono font-bold text-white/70 uppercase tracking-widest flex items-center gap-2">
+                <i data-lucide="hard-drive-download" class="w-4 h-4 text-emerald-400"></i>
+                <span>Brani nella Smart Cache Offline</span>
+              </h3>
+            </div>
+            <div id="library-offline-list" class="flex flex-col gap-1.5">
+              <!-- Popolato dinamicamente -->
+            </div>
+          </div>
+
+          <!-- INTESTAZIONE BRANI SALVATI -->
+          <div id="library-tracks-heading" class="pt-2 flex items-center justify-between">
+            <h3 class="text-xs font-mono font-bold text-white/70 uppercase tracking-widest flex items-center gap-2">
+              <i data-lucide="heart" class="w-4 h-4 text-rose-400 fill-rose-400"></i>
+              <span>Brani che ti piacciono</span>
+            </h3>
+          </div>
+
+          <div id="library-tracks-container" class="flex flex-col gap-1.5">
+            <!-- Popolato dinamicamente -->
+          </div>
+        </div>
+
+        <!-- VIEW: TESTI KARAOKE (FULLSCREEN STUDIO) -->
+        <div id="view-lyrics" class="hidden space-y-6">
+          <div class="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+            <div>
+              <span class="badge-pill badge-pro mb-1">Karaoke Studio LRC</span>
+              <h2 id="lyrics-track-title" class="text-2xl font-black text-white">Testi Sincronizzati</h2>
+              <p id="lyrics-track-artist" class="text-xs text-white/50">Seleziona un brano</p>
+            </div>
+            <button onclick="uiManager.switchView('discover')" class="text-xs px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-white/80 transition-all border border-white/[0.06]">
+              Chiudi Testi
+            </button>
+          </div>
+
+          <!-- Container Testi a Scorrimento Fluido con Dual-Mask Fade -->
+          <div id="lyrics-lines-container" class="lyrics-stage-container">
+            <p class="text-white/40 text-center py-12">Seleziona una canzone per visualizzare i testi a tempo di musica.</p>
+          </div>
+        </div>
+
+        <!-- VIEW: SONORA PARTY -->
+        <div id="view-party" class="hidden space-y-6">
+          <!-- Popolato dinamicamente da app._renderPartyView() -->
+        </div>
+
+        <!-- VIEW: COMMUNITY & AMICI (Android CommunityScreen Parity) -->
+        <div id="view-community" class="hidden space-y-6">
+          <!-- Popolato dinamicamente da app.renderCommunityView() -->
+        </div>
+
+        <!-- VIEW: PUBLIC USER PROFILE (Android UserProfileScreen Parity) -->
+        <div id="view-user-profile" class="hidden space-y-6">
+          <!-- Popolato dinamicamente da app.openUserProfileView() -->
+        </div>
+
+        <!-- VIEW: SONORA WRAPPED (LISTENING STATS BENTO GRID) -->
+        <div id="view-wrapped" class="hidden space-y-6">
+          <!-- Popolato dinamicamente da app.renderWrappedView() -->
+        </div>
+
+        <!-- VIEW: AUDIOFILO DSP & IMPOSTAZIONI BENTO GRID -->
+        <div id="view-settings" class="hidden space-y-6">
+          <!-- Popolato dinamicamente da app._renderSettingsView() -->
+        </div>
+
+        <!-- FLOATING FFT AUDIO VISUALIZER HUD -->
+        <div id="visualizer-hud-container" class="hidden fixed bottom-28 right-8 w-[420px] glass-floating rounded-2xl p-4 z-40 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-white">Visualizzatore Spettro</h4>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <div class="fft-mode-pills">
+                <button id="btn-vis-mode-bars" class="fft-mode-btn active">Barre</button>
+                <button id="btn-vis-mode-wave" class="fft-mode-btn">Onda</button>
+              </div>
+              <button onclick="document.getElementById('btn-visualizer-toggle').click()" class="text-white/40 hover:text-white ml-1">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <div class="fft-canvas-card">
+            <canvas id="main-fft-canvas" width="420" height="200"></canvas>
+          </div>
+        </div>
+
+      </main>
+
+    </div>
+
+    <!-- 3. RIGHT DRAWER: TESTI & DETTAGLI CODA -->
+    <aside id="right-side-drawer" class="hidden w-[340px] max-w-full flex-shrink-0 glass-panel border-l border-white/[0.06] flex flex-col justify-between p-5 h-[calc(100vh-94px)] overflow-y-auto">
+      <div class="space-y-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-white/50">In Riproduzione</span>
+          <button onclick="uiManager.toggleRightDrawer(false)" class="text-white/40 hover:text-white">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Copertina Vinile HD con Bordo & Ombra Diffusa -->
+        <div class="w-full aspect-square rounded-2xl overflow-hidden bg-black/40 border border-white/10 shadow-2xl relative group">
+          <img id="drawer-cover-img" src="logo.png" alt="Cover" crossorigin="anonymous" class="w-full h-full object-cover">
+          <div class="absolute bottom-2.5 left-2.5 badge-pill badge-lossless backdrop-blur-md text-[9px]">
+            LOSSLESS 24-BIT
+          </div>
+        </div>
+
+        <div>
+          <h3 id="drawer-title" class="text-lg font-black text-white truncate">Nessun brano</h3>
+          <p id="drawer-artist" class="text-xs text-white/50 truncate">Seleziona una canzone per iniziare</p>
+        </div>
+
+        <!-- Mini Scroller Testo nel Drawer -->
+        <div class="pt-3 border-t border-white/[0.06] space-y-2">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+            <i data-lucide="mic-2" class="w-3 h-3"></i> Testo Live
+          </p>
+          <div id="drawer-lyrics-preview" class="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] text-xs text-white/70 italic text-center min-h-[70px] flex items-center justify-center">
+            Avvia la musica per vedere il testo
+          </div>
+        </div>
+
+        <!-- Sezione Coda di Riproduzione -->
+        <div id="drawer-queue-section" class="pt-4 border-t border-white/[0.06] space-y-3">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <i data-lucide="list-music" class="w-3.5 h-3.5"></i> Coda (<span id="drawer-queue-count">0</span>)
+            </p>
+            <button id="btn-clear-queue" onclick="app.clearQueue()" class="text-[10px] text-white/40 hover:text-red-400 transition-colors uppercase font-semibold">
+              Svuota
+            </button>
+          </div>
+          <div id="drawer-queue-list" class="space-y-1.5 max-h-[300px] overflow-y-auto pr-1">
+            <div class="text-xs text-white/40 italic text-center py-4">Nessun brano in coda</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- 4. BOTTOM MASTER PLAYBACK BAR (Fissa a Tutta Larghezza con Layout Responsive 2-Tier) -->
+  <footer class="master-player-bar flex-shrink-0 px-3.5 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-6 select-none" role="region" aria-label="Player multimediale">
+    
+    <!-- Left Section: Track Metadata & Heart Button -->
+    <div class="player-bar-left flex items-center gap-3.5 sm:w-1/4 min-w-0 sm:min-w-[170px] lg:min-w-[240px]">
+      <div class="player-cover-box">
+        <img id="bottom-cover-img" src="logo.png" alt="Cover" crossorigin="anonymous" class="w-full h-full object-cover">
+        <div class="cover-expand-overlay" role="button" tabindex="0" onclick="UIEnhancements.openCoverLightbox()" onkeydown="if(event.key==='Enter'||event.key===' ')UIEnhancements.openCoverLightbox()" data-tooltip="Ingrandisci Vinile" aria-label="Ingrandisci copertina vinile">
+          <i data-lucide="maximize-2" class="w-4 h-4 text-white"></i>
+        </div>
+      </div>
+      <div class="overflow-hidden min-w-0 flex-1">
+        <div class="flex items-center gap-2">
+          <h4 id="bottom-track-title" class="font-bold text-sm text-white truncate max-w-[170px]">Sonora Web</h4>
+          <span id="bottom-quality-badge" class="badge-pill badge-lossless text-[8px] py-0.5 px-1.5 font-bold">AAC</span>
+        </div>
+        <p id="bottom-track-artist" class="text-xs text-white/70 truncate max-w-[170px]">Pronto all'ascolto</p>
+      </div>
+      <button id="bottom-heart-btn" onclick="audioManager.toggleCurrentLike()" class="p-2 text-white/60 hover:text-emerald-400 transition-colors ml-1 btn-press" data-tooltip="Aggiungi ai Preferiti" aria-label="Aggiungi ai Preferiti" aria-pressed="false">
+        <i data-lucide="heart" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Center Section: Master Playback Controls & High-Precision Scrubber -->
+    <div class="player-bar-center flex flex-col items-center gap-1.5 w-full sm:w-2/4 max-w-xl min-w-0">
+      
+      <!-- Control Buttons -->
+      <div class="player-controls-group flex items-center gap-5">
+        <button id="btn-shuffle" onclick="queueManager.toggleShuffle()" class="btn-player-action" data-tooltip="Riproduzione Casuale" aria-label="Riproduzione Casuale" aria-pressed="false">
+          <i data-lucide="shuffle" class="w-4 h-4"></i>
+        </button>
+        <button id="btn-prev" onclick="queueManager.prevTrack()" class="btn-player-action text-white/80 hover:text-white" data-tooltip="Brano Precedente" aria-label="Brano Precedente">
+          <i data-lucide="skip-back" class="w-5 h-5 fill-current"></i>
+        </button>
+        <button id="btn-play-pause" onclick="audioManager.togglePlayPause()" class="btn-play-pause-master" data-tooltip="Play / Pausa (Spazio)" aria-label="Riproduci (Spazio)" aria-pressed="false">
+          <i id="play-pause-icon" data-lucide="play" class="w-5 h-5 fill-black ml-0.5"></i>
+        </button>
+        <button id="btn-next" onclick="queueManager.nextTrack()" class="btn-player-action text-white/80 hover:text-white" data-tooltip="Brano Successivo" aria-label="Brano Successivo">
+          <i data-lucide="skip-forward" class="w-5 h-5 fill-current"></i>
+        </button>
+        <button id="btn-repeat" onclick="queueManager.toggleRepeat()" class="btn-player-action" data-tooltip="Ripeti (Tutti / Singolo / Off)" aria-label="Ripeti brani" aria-pressed="false">
+          <i data-lucide="repeat" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Scrubber Timeline Bar with Expanding Track, Buffer & Tooltip -->
+      <div class="player-timeline-wrapper flex items-center gap-3 w-full text-[11px] font-mono text-white/75">
+        <span id="time-current" class="tabular-nums">0:00</span>
+        
+        <div id="timeline-container" class="scrubber-track-container" role="slider" tabindex="0" aria-label="Posizione temporale del brano" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00 di 0:00">
+          <div class="scrubber-track-bg">
+            <!-- Audio Pre-buffering progress bar -->
+            <div id="timeline-buffer" class="scrubber-buffer-bar"></div>
+            <!-- Playback current progress bar -->
+            <div id="timeline-fill" class="scrubber-fill-bar"></div>
+            <!-- Interactive Satin Thumb -->
+            <div id="timeline-thumb" class="scrubber-thumb-handle"></div>
+          </div>
+          <!-- Floating Hover Time Tooltip -->
+          <div id="scrubber-tooltip" class="scrubber-hover-tooltip">0:00</div>
+        </div>
+
+        <span id="time-total" class="tabular-nums">0:00</span>
+      </div>
+
+    </div>
+
+    <!-- Right Section: Volume & Quick Panels (FFT, Karaoke, Party, Quality) -->
+    <div class="player-bar-right flex items-center justify-end gap-2.5 sm:w-1/4 min-w-0 sm:min-w-[170px] lg:min-w-[240px]">
+      
+      <!-- Audio Quality Quick Badge / Toggle -->
+      <button 
+        id="btn-bottom-quality" 
+        onclick="uiManager.switchView('settings')" 
+        class="badge-pill badge-lossless text-[8px] py-1 px-2 font-bold cursor-pointer hover:brightness-125 transition-all btn-press"
+        data-tooltip="Qualità Audiofila 320K Lossless"
+        aria-label="Impostazioni qualità audio: 320K HQ"
+      >
+        320K HQ
+      </button>
+
+      <!-- Sonora Party Multi-Device Quick Toggle -->
+      <button 
+        id="btn-bottom-party" 
+        onclick="uiManager.switchView('party')" 
+        class="p-2 text-white/60 hover:text-purple-400 transition-colors btn-press" 
+        data-tooltip="Sonora Party Sincronizzato"
+        aria-label="Sonora Party Sincronizzato"
+      >
+        <i data-lucide="radio" class="w-4 h-4"></i>
+      </button>
+
+      <!-- FFT Visualizer Quick Toggle -->
+      <button 
+        id="btn-bottom-visualizer" 
+        onclick="document.getElementById('btn-visualizer-toggle').click()" 
+        class="p-2 text-white/60 hover:text-emerald-400 transition-colors btn-press" 
+        data-tooltip="Visualizzatore Spettro FFT"
+        aria-label="Visualizzatore Spettro FFT"
+      >
+        <i data-lucide="activity" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Hardware 5-Band Equalizer Quick Toggle -->
+      <button 
+        id="btn-bottom-eq" 
+        onclick="sonoraApp.toggleEqualizerModal()" 
+        class="p-2 text-white/60 hover:text-emerald-400 transition-colors btn-press" 
+        data-tooltip="Equalizzatore Hardware DSP"
+        aria-label="Equalizzatore Hardware DSP"
+      >
+        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Karaoke LRC Lyrics Toggle -->
+      <button 
+        id="btn-bottom-lyrics" 
+        onclick="uiManager.switchView('lyrics')" 
+        class="p-2 text-white/60 hover:text-white transition-colors btn-press" 
+        data-tooltip="Testi Karaoke LRC"
+        aria-label="Testi Karaoke LRC"
+      >
+        <i data-lucide="mic-2" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Sleep Timer Toggle -->
+      <button 
+        id="btn-bottom-sleep-timer" 
+        onclick="app.openSleepTimerModal()" 
+        class="p-2 text-white/60 hover:text-white transition-colors btn-press relative" 
+        data-tooltip="Sleep Timer"
+        aria-label="Sleep Timer"
+      >
+        <i data-lucide="moon" class="w-4 h-4"></i>
+        <span id="sleep-timer-badge" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 shadow-sm"></span>
+      </button>
+
+      <!-- Share Current Track -->
+      <button 
+        id="btn-bottom-share" 
+        onclick="sonoraApp.shareCurrentTrack()" 
+        class="p-2 text-white/60 hover:text-sky-400 transition-colors btn-press" 
+        data-tooltip="Condividi Brano"
+        aria-label="Condividi Brano"
+      >
+        <i data-lucide="share-2" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Download Current Track -->
+      <button 
+        id="btn-bottom-download" 
+        onclick="sonoraApp.downloadCurrentTrack()" 
+        class="p-2 text-white/60 hover:text-emerald-400 transition-colors btn-press" 
+        data-tooltip="Scarica per Ascolto Offline"
+        aria-label="Scarica per Ascolto Offline"
+      >
+        <i data-lucide="download" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Queue & Details Drawer Toggle -->
+      <button 
+        id="btn-bottom-queue" 
+        onclick="uiManager.toggleRightDrawer()" 
+        class="p-2 text-white/60 hover:text-white transition-colors btn-press" 
+        data-tooltip="Coda di Riproduzione"
+        aria-label="Coda di Riproduzione"
+      >
+        <i data-lucide="list-music" class="w-4 h-4"></i>
+      </button>
+
+      <!-- Volume Slider with Dynamic Icon & Mute -->
+      <div class="flex items-center gap-1.5 ml-1">
+        <button id="btn-volume-icon" class="text-white/60 hover:text-white transition-colors btn-press p-1" data-tooltip="Disattiva/Attiva Audio (M)" aria-label="Disattiva/Attiva Audio (M)" aria-pressed="false">
+          <i id="volume-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+        <div id="volume-container" class="volume-slider-container" role="slider" tabindex="0" aria-label="Livello volume audio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80" aria-valuetext="80%" data-tooltip="Regola Volume">
+          <div class="volume-slider-bg">
+            <div id="volume-fill" class="volume-slider-fill w-[80%]"></div>
+            <div id="volume-thumb" class="volume-slider-thumb" style="left: 80%;"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </footer>
+
+  <!-- 5. MODALE AUTENTICAZIONE COMPLETA: LOGIN 2FA, REGISTRAZIONE OTP, RECUPERO PASSWORD & RISCATTO PRO -->
+  <div id="auth-modal-overlay" class="hidden modal-backdrop-blur" role="dialog" aria-modal="true" aria-label="Accesso o registrazione Sonora">
+    <div class="modal-content-glass relative space-y-6 max-w-md w-full">
+      
+      <!-- Close Button -->
+      <button onclick="uiManager.closeAuthModal()" class="absolute top-5 right-5 text-white/40 hover:text-white">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <!-- Modal Header -->
+      <div class="flex items-center gap-3">
+        <img src="logo.png" alt="Sonora" class="w-9 h-9 object-contain drop-shadow-[0_0_8px_rgba(29,185,84,0.4)]">
+        <div>
+          <h3 class="text-xl font-extrabold text-white">Account Sonora</h3>
+          <p class="text-xs text-white/50">Sincronizza preferiti, playlist e sblocca Sonora Pro</p>
+        </div>
+      </div>
+
+      <!-- Pill Tabs (Login vs Register) when unauthenticated -->
+      <div id="auth-tabs-nav" class="flex items-center gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.06]">
+        <button id="tab-btn-login" type="button" onclick="sonoraAPI.switchAuthTab('login')" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-black shadow-sm">
+          Accedi
+        </button>
+        <button id="tab-btn-register" type="button" onclick="sonoraAPI.switchAuthTab('register')" class="flex-1 py-1.5 rounded-lg text-xs font-bold text-white/60 hover:text-white transition-all">
+          Registrati
+        </button>
+      </div>
+
+      <!-- 1. LOGIN STANDARD -->
+      <form id="auth-form-step1" onsubmit="sonoraAPI.submitLogin(event)" class="space-y-4">
+        <div>
+          <label for="login-username" class="block text-xs font-semibold text-white/70 mb-1.5">Email o Username</label>
+          <input id="login-username" type="text" required placeholder="Inserisci username o email" class="w-full h-11 px-4 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-400">
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="login-password" class="text-xs font-semibold text-white/70">Password</label>
+            <button type="button" onclick="sonoraAPI.switchAuthTab('forgot')" class="text-[11px] text-emerald-400 hover:underline">
+              Password dimenticata?
+            </button>
+          </div>
+          <input id="login-password" type="password" required placeholder="Inserisci la password" class="w-full h-11 px-4 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-400">
+        </div>
+        <p id="login-error-msg" class="hidden text-xs text-rose-400 font-semibold"></p>
+        
+        <button id="btn-submit-login" type="submit" class="w-full py-3 rounded-xl bg-white text-black font-bold text-sm hover:bg-slate-100 transition-all flex items-center justify-center gap-2 btn-press">
+          <span>Accedi</span>
+        </button>
+      </form>
+
+      <!-- 2. LOGIN VERIFICA 2FA (Codice OTP a 6 Cifre) -->
+      <form id="auth-form-step2" onsubmit="sonoraAPI.submit2FA(event)" class="hidden space-y-4">
+        <div class="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-200">
+          <p class="font-semibold">Verifica in Due Passaggi (2FA)</p>
+          <p class="text-white/60 mt-0.5">Abbiamo inviato un codice di sicurezza a 6 cifre alla tua email registrata.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-white/70 mb-1.5">Codice di Verifica OTP</label>
+          <input id="login-otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required placeholder="123456" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)" class="w-full h-12 text-center tracking-[0.4em] font-mono text-xl rounded-xl bg-black/40 border border-white/10 text-white focus:outline-none focus:border-purple-400">
+        </div>
+        <p id="otp-error-msg" class="hidden text-xs text-rose-400 font-semibold"></p>
+
+        <button id="btn-submit-otp" type="submit" class="w-full py-3 rounded-xl bg-purple-500 text-white font-bold text-sm hover:bg-purple-600 transition-all btn-press">
+          <span>Verifica e Accedi</span>
+        </button>
+
+        <div class="flex items-center justify-between pt-1">
+          <button id="btn-resend-otp" type="button" onclick="sonoraAPI.resend2FA()" class="text-xs text-purple-300 hover:text-purple-200 hover:underline transition-colors">
+            Reinvia codice email
+          </button>
+          <button type="button" onclick="uiManager.backToStep1()" class="text-xs text-white/40 hover:text-white transition-colors">
+            Torna al login
+          </button>
+        </div>
+      </form>
+
+      <!-- 3. REGISTRAZIONE UTENTE -->
+      <form id="auth-form-register" onsubmit="sonoraAPI.submitRegister(event)" class="hidden space-y-4">
+        <div>
+          <label for="register-username" class="block text-xs font-semibold text-white/70 mb-1.5">Username</label>
+          <input id="register-username" type="text" required placeholder="Scegli un username univoco" class="w-full h-11 px-4 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-400">
+        </div>
+        <div>
+          <label for="register-email" class="block text-xs font-semibold text-white/70 mb-1.5">Indirizzo Email</label>
+          <input id="register-email" type="email" required placeholder="nome@esempio.com" class="w-full h-11 px-4 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-400">
+        </div>
+        <div>
+          <label for="register-password" class="block text-xs font-semibold text-white/70 mb-1.5">Password (min. 8 caratteri)</label>
+          <input id="register-password" type="password" required minlength="8" placeholder="Password sicura" class="w-full h-11 px-4 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-400">
+        </div>
+        <p id="register-error-msg" class="hidden text-xs text-rose-400 font-semibold"></p>
+
+        <button id="btn-submit-register" type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-sm transition-all flex items-center justify-center gap-2 btn-press">
+          <span>Crea Account</span>
+        </button>
+      </form>
+
+      <!-- 4. VERIFICA OTP REGISTRAZIONE -->
+      <form id="auth-form-register-otp" onsubmit="sonoraAPI.submitRegisterOtp(event)" class="hidden space-y-4">
+        <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300">
+          <p class="font-semibold">Verifica Indirizzo Email</p>
+          <p class="text-white/60 mt-0.5">Ti abbiamo inviato un codice OTP a 6 cifre per attivare il tuo profilo.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-white/70 mb-1.5">Codice di Verifica OTP</label>
+          <input id="register-otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required placeholder="123456" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)" class="w-full h-12 text-center tracking-[0.4em] font-mono text-xl rounded-xl bg-black/40 border border-white/10 text-white focus:outline-none focus:border-emerald-400">
+        </div>
+        <p id="register-otp-error-msg" class="hidden text-xs text-rose-400 font-semibold"></p>
+
+        <button id="btn-submit-register-otp" type="submit" class="w-full py-3 rounded-xl bg-emerald-500 text-black font-extrabold text-sm hover:bg-emerald-400 transition-all btn-press">
+          <span>Attiva e Accedi</span>
+        </button>
+
+        <div class="flex items-center justify-between pt-1">
+          <button id="btn-resend-register-otp" type="button" onclick="sonoraAPI.resendRegisterOtp()" class="text-xs text-emerald-400 hover:underline">
+            Reinvia codice
+          </button>
+          <button type="button" onclick="sonoraAPI.switchAuthTab('register')" class="text-xs text-white/40 hover:text-white">
+            Modifica dati
+          </button>
+        </div>
+      </form>
+
+      <!-- 5. PASSWORD DIMENTICATA (Richiesta codice) -->
+      <form id="auth-form-forgot" onsubmit="sonoraAPI.submitForgotPassword(event)" class="hidden space-y-4">
+        <div class="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-xs text-cyan-200">
+          <p class="font-semibold">Recupero Password</p>
+          <p class="text-white/60 mt-0.5">Inserisci l'email o l'username associato al tuo account Sonora.</p>
+        </div>
+
+        <div>
+          <label for="forgot-identifier" class="block text-xs font-semibold text-white/70 mb-1.5">Email o Username</label>
+          <input id="forgot-identifier" type="text" required placeholder="Inserisci username o email" class="w-full h-11 px-4 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-cyan-400">
+        </div>
+        <p id="forgot-error-msg" class="hidden text-xs text-rose-400 font-semibold"></p>
+
+        <button id="btn-submit-forgot" type="submit" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-sm transition-all btn-press">
+          <span>Invia Codice di Ripristino</span>
+        </button>
+
+        <div class="text-center pt-1">
+          <button type="button" onclick="sonoraAPI.switchAuthTab('login')" class="text-xs text-white/40 hover:text-white">
+            Torna al login
+          </button>
+        </div>
+      </form>
+
+      <!-- 6. RESET PASSWORD (Verifica OTP & Nuova Password) -->
+      <form id="auth-form-reset" onsubmit="sonoraAPI.submitResetPassword(event)" class="hidden space-y-4">
+        <div class="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-xs text-cyan-200">
+          <p class="font-semibold">Crea Nuova Password</p>
+          <p class="text-white/60 mt-0.5">Inserisci il codice OTP ricevuto via email e la tua nuova password.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-white/70 mb-1.5">Codice OTP</label>
+          <input id="reset-otp-code" type="text" inputmode="numeric" maxlength="8" required placeholder="123456" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)" class="w-full h-11 text-center tracking-[0.3em] font-mono text-lg rounded-xl bg-black/40 border border-white/10 text-white focus:outline-none focus:border-cyan-400">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-white/70 mb-1.5">Nuova Password (min. 8 caratteri)</label>
+          <input id="reset-new-password" type="password" required minlength="8" placeholder="Nuova password" class="w-full h-11 px-4 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-cyan-400">
+        </div>
+        <p id="reset-error-msg" class="hidden text-xs text-rose-400 font-semibold"></p>
+
+        <button id="btn-submit-reset" type="submit" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-extrabold text-sm transition-all btn-press">
+          <span>Reimposta Password e Accedi</span>
+        </button>
+      </form>
+
+      <!-- 7. LOGGED IN USER & SONORA PRO STATE -->
+      <div id="auth-logged-in-state" class="hidden space-y-5">
+        <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-white/[0.03] border border-white/[0.08]">
+          <div class="w-12 h-12 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg">
+            <i data-lucide="user" class="w-6 h-6"></i>
+          </div>
+          <div class="overflow-hidden flex-1">
+            <h4 id="auth-user-display" class="font-extrabold text-base text-white truncate">Utente</h4>
+            <p id="auth-email-display" class="text-xs text-white/50 truncate font-mono"></p>
+          </div>
+          <span id="auth-tier-badge" class="badge-pill badge-lossless text-[10px] font-bold">FREE</span>
+        </div>
+
+        <!-- Pro Feature Gate Box & Redemption -->
+        <div id="auth-pro-redemption-box" class="p-4 rounded-2xl bg-gradient-to-br from-amber-500/10 via-emerald-500/5 to-transparent border border-amber-500/20 space-y-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="crown" class="w-4 h-4 text-amber-400"></i>
+            <h5 class="text-xs font-bold uppercase tracking-wider text-amber-300">Sblocca Sonora Pro a Vita</h5>
+          </div>
+          <p class="text-xs text-white/60 leading-relaxed">
+            Riscatta un codice licenza per ascolto lossless illimitato, DSP Equalizzatore audiofilo e Sonora Party senza restrizioni.
+          </p>
+          <div class="flex items-center gap-2">
+            <input id="redeem-pro-code-input" type="text" placeholder="SONORA-XXXX" class="flex-1 h-10 px-3 uppercase font-mono tracking-wider rounded-xl bg-black/40 border border-white/10 text-xs text-white focus:outline-none focus:border-amber-400">
+            <button onclick="sonoraApp.redeemProCode()" class="px-4 h-10 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs transition-all flex items-center gap-1.5 btn-press shadow-md shadow-amber-400/20">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Attiva</span>
+            </button>
+          </div>
+        </div>
+
+        <button onclick="sonoraAPI.logout()" class="w-full py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold hover:bg-rose-500/30 transition-all btn-press flex items-center justify-center gap-2">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>Disconnetti Account</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 6. MODALE SONORA PARTY (Ascolto Sincronizzato Multi-Device) -->
+  <div id="party-modal-overlay" class="hidden modal-backdrop-blur" role="dialog" aria-modal="true" aria-label="Sonora Party">
+    <div class="modal-content-glass relative space-y-6 border-purple-500/20">
+      <button onclick="uiManager.closePartyModal()" class="absolute top-5 right-5 text-white/40 hover:text-white">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-300">
+          <i data-lucide="radio" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-xl font-extrabold text-white">Sonora Party</h3>
+          <p class="text-xs text-white/50">Ascolta in sincrono con amici in tempo reale</p>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-white/70 mb-2 text-center">Codice Stanza (6 caratteri)</label>
+          <div id="party-pin-segmented-container" class="flex justify-center gap-2">
+            <input id="party-pin-0" type="text" maxlength="1" autocomplete="off" class="party-pin-box w-11 h-12 text-center font-mono text-xl font-bold uppercase rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-purple-400 focus:bg-purple-500/10 transition-all">
+            <input id="party-pin-1" type="text" maxlength="1" autocomplete="off" class="party-pin-box w-11 h-12 text-center font-mono text-xl font-bold uppercase rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-purple-400 focus:bg-purple-500/10 transition-all">
+            <input id="party-pin-2" type="text" maxlength="1" autocomplete="off" class="party-pin-box w-11 h-12 text-center font-mono text-xl font-bold uppercase rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-purple-400 focus:bg-purple-500/10 transition-all">
+            <input id="party-pin-3" type="text" maxlength="1" autocomplete="off" class="party-pin-box w-11 h-12 text-center font-mono text-xl font-bold uppercase rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-purple-400 focus:bg-purple-500/10 transition-all">
+            <input id="party-pin-4" type="text" maxlength="1" autocomplete="off" class="party-pin-box w-11 h-12 text-center font-mono text-xl font-bold uppercase rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-purple-400 focus:bg-purple-500/10 transition-all">
+            <input id="party-pin-5" type="text" maxlength="1" autocomplete="off" class="party-pin-box w-11 h-12 text-center font-mono text-xl font-bold uppercase rounded-xl bg-black/40 border border-white/15 text-white focus:outline-none focus:border-purple-400 focus:bg-purple-500/10 transition-all">
+          </div>
+          <input id="party-room-code-input" type="hidden">
+        </div>
+
+        <div class="flex gap-3">
+          <button onclick="uiManager.joinPartyRoom()" class="flex-1 py-3 rounded-xl bg-purple-500 hover:bg-purple-600 text-white font-bold text-sm transition-all flex items-center justify-center gap-2 btn-press">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span>Entra</span>
+          </button>
+          <button onclick="uiManager.createPartyRoom()" class="flex-1 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-sm transition-all border border-white/10 flex items-center justify-center gap-2 btn-press">
+            <i data-lucide="sparkles" class="w-4 h-4 text-emerald-400"></i>
+            <span>Crea Stanza</span>
+          </button>
+        </div>
+
+        <div id="party-status-box" class="hidden p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-200 text-center font-mono"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING NOTIFICATION: INVITI SONORA PARTY (Blocco C5) -->
+  <div id="party-invite-notification" class="hidden fixed bottom-24 right-6 z-50 max-w-sm p-4 rounded-2xl glass-card border border-purple-500/40 shadow-2xl bg-black/80 backdrop-blur-xl space-y-3" role="alert" aria-live="polite">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
+        <i data-lucide="radio" class="w-4 h-4"></i>
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="text-xs font-bold text-white truncate"><span id="party-invite-sender">Un amico</span> ti ha invitato!</p>
+        <p class="text-[11px] text-white/50 font-mono">Stanza: <span id="party-invite-room" class="font-bold text-purple-300">ABC123</span></p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 pt-1">
+      <button onclick="uiManager.respondToPartyInvitation('accept')" class="flex-1 py-1.5 px-3 rounded-xl bg-purple-500 hover:bg-purple-600 text-white font-bold text-xs transition-all flex items-center justify-center gap-1 btn-press">
+        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+        <span>Partecipa</span>
+      </button>
+      <button onclick="uiManager.respondToPartyInvitation('decline')" class="py-1.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white/70 font-semibold text-xs transition-all btn-press">
+        Rifiuta
+      </button>
+    </div>
+  </div>
+
+  <!-- 7. MODALE CREAZIONE PLAYLIST -->
+  <div id="playlist-modal-overlay" class="hidden modal-backdrop-blur" role="dialog" aria-modal="true" aria-label="Nuova playlist">
+    <div class="modal-content-glass max-w-sm relative space-y-5">
+      <button onclick="uiManager.closePlaylistModal()" class="absolute top-5 right-5 text-white/40 hover:text-white">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div>
+        <h3 class="text-lg font-extrabold text-white">Nuova Playlist</h3>
+        <p class="text-xs text-white/50">Crea una raccolta personalizzata</p>
+      </div>
+
+      <div class="space-y-4">
+        <input id="playlist-name-input" type="text" placeholder="Nome della playlist..." class="w-full h-11 px-4 rounded-xl bg-black/40 border border-white/10 text-sm text-white focus:outline-none focus:border-emerald-400">
+        
+        <button onclick="uiManager.saveNewPlaylist()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-black font-extrabold text-sm transition-all btn-press">
+          Crea Playlist
+        </button>
+
+        <div class="pt-2 border-t border-white/[0.08] text-center">
+          <button type="button" onclick="uiManager.closePlaylistModal(); sonoraApp.openImportPlaylistModal();" class="text-xs text-emerald-400 hover:text-emerald-300 font-semibold flex items-center justify-center gap-1.5 w-full transition-colors">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Oppure importa da link o file...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7c. MODALE RISCATTA CODICE SONORA PRO A VITA -->
+  <div id="pro-redeem-modal-overlay" class="hidden modal-backdrop-blur" role="dialog" aria-modal="true" aria-labelledby="pro-redeem-title">
+    <div class="modal-content-glass max-w-md relative space-y-5 border-amber-500/30">
+      <button onclick="sonoraApp.closeRedeemProModal()" class="absolute top-5 right-5 text-white/40 hover:text-white transition-colors">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300 shadow-lg shadow-amber-500/10">
+          <i data-lucide="crown" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 id="pro-redeem-title" class="text-xl font-extrabold text-white flex items-center gap-2">
+            <span>Riscatta Sonora Pro</span> 👑
+          </h3>
+          <p class="text-xs text-white/50">Sblocca per sempre tutte le funzionalità studio-grade</p>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-emerald-500/5 to-transparent border border-amber-500/20 text-xs text-white/70 space-y-1.5 leading-relaxed">
+        <div class="flex items-center gap-2 text-amber-300 font-bold text-[11px] uppercase tracking-wider">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Vantaggi Licenza a Vita:</span>
+        </div>
+        <ul class="list-disc list-inside space-y-1 text-white/60 text-[11px]">
+          <li>Ascolto lossless audiofilo & bitrate ultra-fedele</li>
+          <li>DSP Equalizzatore a 5 bande & Bass Boost senza limiti</li>
+          <li>Sonora Party live host illimitato multi-device</li>
+        </ul>
+      </div>
+
+      <div class="space-y-3">
+        <div class="space-y-1">
+          <label for="modal-pro-code-input" class="text-[11px] font-mono uppercase text-white/50 tracking-wider">Codice Licenza</label>
+          <input 
+            id="modal-pro-code-input" 
+            type="text" 
+            placeholder="SONORA-PRO-DEV o SONORA-VIP-2026" 
+            class="w-full h-11 px-4 uppercase font-mono tracking-wider rounded-xl bg-black/50 border border-white/10 text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-amber-400"
+            onkeydown="if (event.key === 'Enter') sonoraApp.redeemProCode()"
+          >
+        </div>
+
+        <button id="btn-modal-redeem-pro" onclick="sonoraApp.redeemProCode()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-black font-extrabold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-amber-400/25 btn-press">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>Attiva Licenza Sonora Pro</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7d. MODALE IMPORTATORE UNIVERSALE PLAYLIST -->
+  <div id="import-playlist-modal-overlay" class="hidden modal-backdrop-blur" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+    <div class="modal-content-glass max-w-lg relative space-y-5 border-emerald-500/20">
+      <button onclick="sonoraApp.closeImportPlaylistModal()" class="absolute top-5 right-5 text-white/40 hover:text-white transition-colors">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-lg shadow-emerald-500/10">
+          <i data-lucide="download-cloud" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 id="import-modal-title" class="text-xl font-extrabold text-white flex items-center gap-2">
+            <span>Importatore Universale</span> 🌐
+          </h3>
+          <p class="text-xs text-white/50">Importa le tue playlist da Spotify, Apple Music, Deezer, YouTube o file locali</p>
+        </div>
+      </div>
+
+      <!-- Tab Switcher -->
+      <div class="flex items-center bg-white/[0.04] p-1 rounded-xl border border-white/[0.08] text-xs font-semibold">
+        <button id="import-tab-url-btn" onclick="sonoraApp.switchImportTab('url')" class="flex-1 py-1.5 rounded-lg bg-emerald-500 text-black font-bold transition-all flex items-center justify-center gap-1.5">
+          <i data-lucide="link" class="w-3.5 h-3.5"></i>
+          <span>Da Link / URL</span>
+        </button>
+        <button id="import-tab-file-btn" onclick="sonoraApp.switchImportTab('file')" class="flex-1 py-1.5 rounded-lg text-white/60 hover:text-white transition-all flex items-center justify-center gap-1.5">
+          <i data-lucide="file-up" class="w-3.5 h-3.5"></i>
+          <span>Da File Locale</span>
+        </button>
+      </div>
+
+      <!-- Panel A: Da Link / URL -->
+      <div id="import-panel-url" class="space-y-4">
+        <p class="text-xs text-white/60 leading-relaxed">
+          Incolla l'URL o URI di una playlist pubblica da Spotify, Deezer, Apple Music o YouTube.
+        </p>
+        <div class="space-y-1.5">
+          <label for="modal-import-url-input" class="text-[11px] font-mono uppercase text-white/50 tracking-wider">Link Playlist</label>
+          <input 
+            id="modal-import-url-input" 
+            type="url" 
+            placeholder="https://open.spotify.com/playlist/... o https://www.deezer.com/playlist/..." 
+            class="w-full h-11 px-4 rounded-xl bg-black/50 border border-white/10 text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-emerald-400"
+            onkeydown="if (event.key === 'Enter') sonoraApp.importExternalUrl()"
+          >
+        </div>
+        <button id="btn-modal-import-url" onclick="sonoraApp.importExternalUrl()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 btn-press">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Importa Playlist</span>
+        </button>
+      </div>
+
+      <!-- Panel B: Da File Locale -->
+      <div id="import-panel-file" class="hidden space-y-4">
+        <p class="text-xs text-white/60 leading-relaxed">
+          Carica un file esportato in formato <span class="font-mono text-emerald-400">.CSV</span>, <span class="font-mono text-emerald-400">.M3U</span>, <span class="font-mono text-emerald-400">.M3U8</span> o <span class="font-mono text-emerald-400">.TXT</span>.
+        </p>
+        <div class="p-6 rounded-2xl border-2 border-dashed border-white/15 hover:border-emerald-400/50 bg-white/[0.02] text-center space-y-3 cursor-pointer transition-colors" onclick="document.getElementById('modal-playlist-file-input')?.click()">
+          <input id="modal-playlist-file-input" type="file" accept=".csv,.txt,.m3u,.m3u8" class="hidden" onchange="sonoraApp.handlePlaylistFileImport(event)">
+          <div class="w-12 h-12 rounded-2xl bg-white/5 mx-auto flex items-center justify-center text-emerald-400">
+            <i data-lucide="upload" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <p class="text-xs font-bold text-white">Trascina o clicca per selezionare il file</p>
+            <p class="text-[10px] text-white/40 mt-0.5">Supporta CSV standard con Artist/Title, M3U con #EXTINF o elenchi TXT "Artista - Titolo"</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7b. MODALE AGGIUNGI BRANO A PLAYLIST -->
+  <div id="add-to-playlist-modal-overlay" class="hidden modal-backdrop-blur" role="dialog" aria-modal="true" aria-label="Aggiungi a playlist">
+    <div class="modal-content-glass max-w-sm relative space-y-5">
+      <button onclick="app.closeAddToPlaylistModal()" class="absolute top-5 right-5 text-white/40 hover:text-white">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div>
+        <h3 class="text-lg font-extrabold text-white">Aggiungi a Playlist</h3>
+        <p id="add-to-playlist-track-title" class="text-xs text-emerald-400 truncate mt-0.5">Seleziona un brano</p>
+      </div>
+
+      <div id="add-to-playlist-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+        <!-- Popolato dinamicamente con le playlist dell'utente -->
+      </div>
+
+      <button onclick="app.closeAddToPlaylistModal(); uiManager.promptCreatePlaylist()" class="w-full py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-white text-xs font-bold transition-all flex items-center justify-center gap-2">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>Crea Nuova Playlist</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 8. MODALE COVER ART LIGHTBOX VINILE -->
+  <div id="cover-lightbox-modal" class="hidden modal-backdrop-blur" role="dialog" aria-modal="true" aria-label="Copertina" onclick="if (event.target === this) UIEnhancements.closeCoverLightbox()">
+    <div class="modal-content-glass max-w-lg text-center relative space-y-4 p-6">
+      <button onclick="UIEnhancements.closeCoverLightbox()" class="absolute top-4 right-4 text-white/40 hover:text-white">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="w-64 h-64 mx-auto rounded-3xl overflow-hidden bg-black/50 border border-white/10 shadow-2xl relative">
+        <img id="lightbox-cover-img" src="logo.png" alt="Cover HD" crossorigin="anonymous" class="w-full h-full object-cover">
+        <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"></div>
+      </div>
+
+      <div class="pt-2">
+        <h3 id="lightbox-track-title" class="text-xl font-black text-white">Brano Sonora</h3>
+        <p id="lightbox-track-artist" class="text-sm text-white/60">Artista Sonora</p>
+        <span class="badge-pill badge-lossless mt-3 text-[10px]">Studio Master 24-bit / 44.1kHz</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. MODALE FULLSCREEN LYRICS KARAOKE -->
+  <div id="lyrics-fullscreen-modal" class="hidden fixed inset-0 z-50 flex flex-col bg-black/90 backdrop-blur-3xl overflow-hidden transition-all duration-500 select-none">
+    <!-- Dynamic Ambient Cover Backdrop -->
+    <div id="lyrics-ambient-backdrop" class="absolute inset-0 opacity-40 blur-3xl scale-125 pointer-events-none transition-all duration-1000 bg-cover bg-center"></div>
+    <div class="absolute inset-0 bg-gradient-to-b from-black/70 via-black/40 to-black/90 pointer-events-none"></div>
+
+    <!-- Top Bar with Track Info, Calibration Chips & Close Button -->
+    <header class="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-4 px-6 md:px-10 py-5 border-b border-white/[0.08] backdrop-blur-md">
+      <div class="flex items-center gap-4 w-full sm:w-auto overflow-hidden">
+        <img id="lyrics-fs-cover" src="logo.png" alt="Cover" class="w-12 h-12 rounded-xl object-cover shadow-lg border border-white/10 flex-shrink-0">
+        <div class="overflow-hidden">
+          <h2 id="lyrics-fs-title" class="text-lg md:text-xl font-black text-white truncate">Seleziona un brano</h2>
+          <p id="lyrics-fs-artist" class="text-xs text-white/60 truncate">Nessun artista</p>
+        </div>
+      </div>
+
+      <!-- Controls: Offset Calibration & Font Size -->
+      <div class="flex items-center flex-wrap justify-center sm:justify-end gap-2.5">
+        <!-- Offset Bar -->
+        <div class="flex items-center gap-1 bg-white/[0.06] p-1 rounded-2xl border border-white/[0.08] text-xs">
+          <span class="text-[10px] font-semibold text-white/50 px-1.5">Sync:</span>
+          <button onclick="sonoraApp.adjustLyricsOffset(-500)" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-white/80 font-mono text-[11px] transition-all">-0.5s</button>
+          <button onclick="sonoraApp.adjustLyricsOffset(-250)" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-white/80 font-mono text-[11px] transition-all">-0.25s</button>
+          <button onclick="sonoraApp.resetLyricsOffset()" id="lyrics-offset-display" class="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 font-mono text-[11px] font-bold transition-all">0.00s</button>
+          <button onclick="sonoraApp.adjustLyricsOffset(+250)" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-white/80 font-mono text-[11px] transition-all">+0.25s</button>
+          <button onclick="sonoraApp.adjustLyricsOffset(+500)" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/15 text-white/80 font-mono text-[11px] transition-all">+0.5s</button>
+        </div>
+
+        <!-- Font Scale -->
+        <div class="flex items-center bg-white/[0.06] p-1 rounded-2xl border border-white/[0.08] text-xs">
+          <button onclick="sonoraApp.adjustLyricsFontSize(-1)" class="px-2 py-1 rounded-lg hover:bg-white/15 text-white/80 font-bold" title="Riduci font">A-</button>
+          <button onclick="sonoraApp.adjustLyricsFontSize(1)" class="px-2 py-1 rounded-lg hover:bg-white/15 text-white/80 font-bold" title="Ingrandisci font">A+</button>
+        </div>
+
+        <!-- Close Button -->
+        <button onclick="sonoraApp.closeFullscreenLyrics()" class="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/20 flex items-center justify-center text-white transition-all ml-1" title="Chiudi (Esc)">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Stage Container with Smooth Auto-Scroll -->
+    <main class="relative z-10 flex-1 overflow-y-auto px-6 md:px-12 py-16 flex flex-col items-center justify-start text-center lyrics-stage-scroll" id="lyrics-fs-scroll-area">
+      <div id="lyrics-fullscreen-lines" class="w-full max-w-3xl space-y-6 py-20 transition-all duration-300">
+        <p class="text-white/40 text-lg font-bold py-20 animate-pulse">Caricamento testo sincronizzato...</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- 10. MODALE SLEEP TIMER CON FADE-OUT GRADUALE -->
+  <div id="sleep-timer-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Timer di spegnimento">
+    <div class="modal-content-glass relative w-full max-w-sm p-6 rounded-2xl border border-white/10 bg-[#121414]/90 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center">
+            <i data-lucide="moon" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">Sleep Timer</h3>
+            <p id="sleep-timer-status" class="text-xs text-white/50">Disattivato</p>
+          </div>
+        </div>
+        <button onclick="app.closeSleepTimerModal()" class="text-white/40 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="app.setSleepTimer(5)" class="py-2.5 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.06] text-sm text-white font-medium transition-all text-left">
+          5 minuti
+        </button>
+        <button onclick="app.setSleepTimer(10)" class="py-2.5 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.06] text-sm text-white font-medium transition-all text-left">
+          10 minuti
+        </button>
+        <button onclick="app.setSleepTimer(15)" class="py-2.5 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.06] text-sm text-white font-medium transition-all text-left">
+          15 minuti
+        </button>
+        <button onclick="app.setSleepTimer(30)" class="py-2.5 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.06] text-sm text-white font-medium transition-all text-left">
+          30 minuti
+        </button>
+        <button onclick="app.setSleepTimer(45)" class="py-2.5 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.06] text-sm text-white font-medium transition-all text-left">
+          45 minuti
+        </button>
+        <button onclick="app.setSleepTimer(60)" class="py-2.5 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.06] text-sm text-white font-medium transition-all text-left">
+          60 minuti
+        </button>
+      </div>
+
+      <div class="space-y-2 pt-2 border-t border-white/[0.06]">
+        <button onclick="app.setSleepTimer(0, true)" class="w-full py-2.5 px-3 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/20 text-sm text-purple-200 font-medium transition-all flex items-center justify-between">
+          <span>A fine brano</span>
+          <i data-lucide="disc" class="w-4 h-4 text-purple-300"></i>
+        </button>
+        <button onclick="app.setSleepTimer(0, false)" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-sm text-rose-300 font-medium transition-all flex items-center justify-between">
+          <span>Disattiva timer</span>
+          <i data-lucide="timer-off" class="w-4 h-4 text-rose-400"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11. MODALE EQUALIZZATORE HARDWARE DSP A 5 BANDE -->
+  <div id="equalizer-modal-overlay" onclick="if (event.target === this) sonoraApp.closeEqualizerModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4" role="dialog" aria-modal="true" aria-label="Equalizzatore Hardware DSP">
+    <div class="modal-content-glass relative w-full max-w-lg p-6 rounded-3xl border border-white/10 bg-[#121414]/95 shadow-2xl space-y-5">
+      
+      <!-- Header -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+            <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-white tracking-tight">Equalizzatore Hardware DSP</h3>
+              <span class="badge-pill badge-lossless text-[8px]">STUDIO GRADE</span>
+            </div>
+            <p class="text-xs text-white/50">Curva di risposta Spline Bezier in tempo reale (±12 dB)</p>
+          </div>
+        </div>
+        <button onclick="sonoraApp.closeEqualizerModal()" class="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-white/10 text-white/50 hover:text-white flex items-center justify-center transition-all">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Presets & Reset Row -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-white/60 font-medium">Preset:</span>
+          <select id="eq-modal-preset-select" onchange="sonoraApp.handlePresetChange(this.value)" class="bg-black/60 border border-white/10 text-white rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:border-emerald-400">
+            <!-- Popolato dinamicamente da app.js -->
+          </select>
+        </div>
+        <button onclick="sonoraApp.resetEqualizerToFlat()" class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-xs font-semibold text-white/70 hover:text-white transition-all border border-white/[0.06] flex items-center gap-1.5 btn-press">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Reset Flat</span>
+        </button>
+      </div>
+
+      <!-- Spline Canvas -->
+      <div class="w-full h-36 rounded-2xl bg-black/60 border border-white/10 overflow-hidden relative shadow-inner">
+        <canvas id="eq-modal-spline-canvas" width="500" height="144" class="w-full h-full"></canvas>
+      </div>
+
+      <!-- 5 Band Sliders Container -->
+      <div id="eq-modal-bands-container" class="grid grid-cols-5 gap-2 text-center pt-1">
+        <!-- Generato dinamicamente da app.js -->
+      </div>
+
+      <!-- Bass Boost & Virtualizer 3D Grid -->
+      <div class="grid grid-cols-2 gap-3 pt-2 border-t border-white/[0.06]">
+        <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-[11px] font-bold text-white flex items-center gap-1">
+              <i data-lucide="zap" class="w-3 h-3 text-emerald-400"></i> Bass Boost
+            </span>
+            <span id="eq-modal-bass-val" class="text-[11px] font-mono text-emerald-400 font-bold">0%</span>
+          </div>
+          <input id="eq-modal-bass-slider" type="range" min="0" max="100" value="0" oninput="sonoraApp.handleBassBoostChange(this.value)" class="w-full accent-emerald-400 cursor-pointer">
+        </div>
+
+        <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/[0.06] space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-[11px] font-bold text-white flex items-center gap-1">
+              <i data-lucide="compass" class="w-3 h-3 text-purple-400"></i> 3D Surround
+            </span>
+            <span id="eq-modal-virt-val" class="text-[11px] font-mono text-purple-400 font-bold">0%</span>
+          </div>
+          <input id="eq-modal-virt-slider" type="range" min="0" max="100" value="0" oninput="sonoraApp.handleVirtualizerChange(this.value)" class="w-full accent-purple-400 cursor-pointer">
+        </div>
+      </div>
+
+      <!-- Audio Modifier Presets (Originale / Sped Up 1.25x / Slowed + Reverb 0.85x) -->
+      <div class="pt-3 border-t border-white/[0.06] space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-white/70 uppercase tracking-wider">Effetti Velocità & Atmosfera</span>
+          <span id="eq-modal-modifier-label" class="text-[10px] font-mono text-emerald-400 font-bold">1.00x • Originale</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btn-mod-original" type="button" onclick="sonoraApp.setAudioModifierPreset('original')" class="py-2 px-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition-all btn-press">
+            Originale
+          </button>
+          <button id="btn-mod-sped_up" type="button" onclick="sonoraApp.setAudioModifierPreset('sped_up')" class="py-2 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white/70 text-xs font-bold transition-all btn-press">
+            Sped Up ⚡
+          </button>
+          <button id="btn-mod-slowed_reverb" type="button" onclick="sonoraApp.setAudioModifierPreset('slowed_reverb')" class="py-2 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-white/70 text-xs font-bold transition-all btn-press">
+            Slowed 🌙
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 12. MODALE MODIFICA PROFILO & AVATAR -->
+  <div id="edit-profile-modal-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4" role="dialog" aria-modal="true" aria-label="Modifica Profilo">
+    <div class="modal-content-glass relative w-full max-w-md p-6 rounded-3xl border border-white/10 bg-[#121414]/95 shadow-2xl space-y-6">
+      
+      <!-- Header -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-sky-500/20 text-sky-400 flex items-center justify-center">
+            <i data-lucide="user" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Modifica Profilo</h3>
+            <p class="text-[11px] text-white/50">Aggiorna la tua foto, il nome e la bio pubblica</p>
+          </div>
+        </div>
+        <button onclick="sonoraApp.closeEditProfileModal()" class="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-white/10 text-white/50 hover:text-white flex items-center justify-center transition-all">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Avatar Picker with Hover Overlay -->
+      <div class="flex flex-col items-center gap-3">
+        <div class="relative w-28 h-28 rounded-full overflow-hidden border-2 border-white/20 shadow-xl group cursor-pointer" onclick="document.getElementById('edit-profile-avatar-file').click()">
+          <img id="edit-profile-avatar-preview" src="logo.png" alt="Anteprima Avatar" class="w-full h-full object-cover">
+          <div class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+            <i data-lucide="camera" class="w-6 h-6 text-white mb-1"></i>
+            <span class="text-[10px] font-bold text-white uppercase tracking-wider">Cambia</span>
+          </div>
+        </div>
+        <input id="edit-profile-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="sonoraApp.handleAvatarFileSelection(event)">
+        <p class="text-[11px] text-white/40">Tocca l'immagine per caricare una nuova foto (max 512x512)</p>
+      </div>
+
+      <!-- Form Inputs -->
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-white/70 mb-1.5">Nome visualizzato</label>
+          <input id="edit-profile-name-input" type="text" placeholder="Il tuo nome su Sonora" class="w-full h-11 px-4 rounded-xl bg-black/50 border border-white/10 text-sm text-white focus:outline-none focus:border-sky-400">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-white/70 mb-1.5">Bio pubblica (opzionale)</label>
+          <input id="edit-profile-bio-input" type="text" maxlength="160" placeholder="Racconta i tuoi gusti musicali..." class="w-full h-11 px-4 rounded-xl bg-black/50 border border-white/10 text-sm text-white focus:outline-none focus:border-sky-400">
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button onclick="sonoraApp.closeEditProfileModal()" class="px-5 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/10 text-xs font-semibold text-white/70 hover:text-white transition-all">
+          Annulla
+        </button>
+        <button id="btn-save-profile" onclick="sonoraApp.saveUserProfile()" class="px-6 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-black font-extrabold text-xs uppercase tracking-wider transition-all btn-press">
+          Salva Modifiche
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast Notifica Offline / Online -->
+  <div id="offline-toast-notification" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border border-amber-500/30 bg-[#121414]/95 shadow-xl text-xs text-amber-300 backdrop-blur-md transition-all">
+    <i data-lucide="wifi-off" class="w-4 h-4 text-amber-400"></i>
+    <span id="offline-toast-text">Modalità Offline: riproduzione dalla cache locale</span>
+  </div>
+
+  <!-- API key resolution (deve precedere i moduli che leggono globalThis.SONORA_API_KEY) -->
+  <script>
+    (function () {
+      try {
+        var meta = document.querySelector('meta[name="sonora-api-key"]');
+        if (meta && meta.content && meta.content.trim()) {
+          window.SONORA_API_KEY = meta.content.trim();
+        }
+      } catch (_) { /* no-op */ }
+    })();
+  </script>
+
+  <!-- Subsystems Modular Architecture -->
+  <script src="js/api.js?v=16"></script>
+  <script src="js/db.js?v=16"></script>
+  <script src="js/audio.js?v=16"></script>
+  <script src="js/lyrics.js?v=16"></script>
+  <script src="js/party.js?v=16"></script>
+  <script src="js/ui-enhancements.js?v=16"></script>
+  <script src="js/ambient-mesh.js?v=16"></script>
+  <script src="js/app.js?v=16"></script>
+
+  <!-- PWA Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js?v=16')
+          .then((reg) => {
+            console.log('[Sonora PWA] Service Worker active:', reg.scope);
+            try { reg.update(); } catch (_) {}
+          })
+          .catch((err) => console.warn('[Sonora PWA] Service Worker registration failed:', err));
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+# Stave Obsidian Baseline Profile
+# Regole HRF validate sulle classi reali dell'app (nessuna firma inventata)
+
+# 1. Startup & Core Application Lifecycle
+Lcom/stavemusic/player/MainActivity;
+Lcom/stavemusic/player/StaveApp;
+Lcom/stavemusic/player/CastOptionsProvider;
+Lcom/stavemusic/player/account/AuthManager;
+Lcom/stavemusic/player/network/AuthUser;
+Lcom/stavemusic/player/util/SecureStringStore;
+Lcom/stavemusic/player/account/Entitlements;
+
+# 2. ViewModel Facade & Coordinators
+Lcom/stavemusic/player/viewmodel/MusicViewModel;
+Lcom/stavemusic/player/viewmodel/PlayerViewModel;
+Lcom/stavemusic/player/viewmodel/QueueViewModel;
+Lcom/stavemusic/player/viewmodel/SearchViewModel;
+Lcom/stavemusic/player/viewmodel/AudioFxViewModel;
+Lcom/stavemusic/player/viewmodel/PartyViewModel;
+Lcom/stavemusic/player/viewmodel/SettingsViewModel;
+Lcom/stavemusic/player/library/UserLibraryCoordinator;
+Lcom/stavemusic/player/library/CloudSyncCoordinator;
+
+# 3. Database, Room DAOs & Entities
+Lcom/stavemusic/player/data/StaveDatabase;
+Lcom/stavemusic/player/data/LibraryRepository;
+Lcom/stavemusic/player/data/dao/TrackDao;
+Lcom/stavemusic/player/data/dao/PlaylistDao;
+Lcom/stavemusic/player/data/dao/AlbumDao;
+Lcom/stavemusic/player/data/dao/ArtistDao;
+Lcom/stavemusic/player/data/dao/HistoryDao;
+Lcom/stavemusic/player/data/dao/SearchHistoryDao;
+Lcom/stavemusic/player/data/dao/ListeningDao;
+Lcom/stavemusic/player/data/entities/TrackEntity;
+Lcom/stavemusic/player/data/entities/TrackFtsEntity;
+Lcom/stavemusic/player/data/entities/PlaylistEntity;
+Lcom/stavemusic/player/data/entities/PlaylistTrackCrossRef;
+Lcom/stavemusic/player/data/entities/AlbumEntity;
+Lcom/stavemusic/player/data/entities/ArtistEntity;
+Lcom/stavemusic/player/data/entities/ListeningEventEntity;
+Lcom/stavemusic/player/data/entities/TrackAffinityEntity;
+Lcom/stavemusic/player/data/entities/ArtistAffinityEntity;
+
+# 4. Studio Audio Pipeline & DSP Engine
+Lcom/stavemusic/player/playback/GainAudioProcessor;
+Lcom/stavemusic/player/playback/LoudnessLimiterManager;
+Lcom/stavemusic/player/playback/MusicPlaybackService;
+Lcom/stavemusic/player/playback/PlaybackConnection;
+Lcom/stavemusic/player/playback/AudioQuality;
+Lcom/stavemusic/player/playback/AudioRouteManager;
+Lcom/stavemusic/player/playback/SpatialAudioManager;
+Lcom/stavemusic/player/playback/AdaptiveLoadControlBuilder;
+Lcom/stavemusic/player/playback/PrefetchTriggerPolicy;
+Lcom/stavemusic/player/playback/SmartCacheManager;
+Lcom/stavemusic/player/playback/MediaControllerManager;
+
+# 5. Listening Analytics & Recommendation Engine
+Lcom/stavemusic/player/data/analytics/ListeningMetricsTracker;
+
+# 6. Jetpack Compose UI & Material 3 Screens
+Lcom/stavemusic/player/ui/navigation/StaveNavHostKt;
+Lcom/stavemusic/player/ui/screens/HomeScreenKt;
+Lcom/stavemusic/player/ui/screens/PlayerScreenKt;
+Lcom/stavemusic/player/ui/screens/LibraryScreenKt;
+Lcom/stavemusic/player/ui/screens/SearchScreenKt;
+Lcom/stavemusic/player/ui/screens/SettingsScreenKt;
+Lcom/stavemusic/player/ui/components/MiniPlayerKt;
+Lcom/stavemusic/player/ui/components/StaveLogoKt;
+Lcom/stavemusic/player/ui/theme/ThemeKt;

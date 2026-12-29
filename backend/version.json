@@ -1,0 +1,10 @@
+{
+  "latest_version_code": 23,
+  "latest_version_name": "1.1.2",
+  "min_required_version_code": 1,
+  "title": "Sonora v1.1.2 — Multi-Candidate Fallback & Streaming Unrestricted 🎵",
+  "release_notes": "• 🛡️ Riproduzione Brani Espliciti: Risolti i blocchi 18+ e age-restriction tramite multi-candidate fallback automatico\n• ⚡ Estrazione Streaming Intelligente: Ricerca automatica di sorgenti alternative ufficiali senza interruzioni di ascolto\n• 🌐 Connessione e Cache Resilienti: Self-healing automatico dei video ID obsoleti o ristretti",
+  "apk_url": "https://api.example.com/api/app/download",
+  "sha256": "738126dfcf4d7bf791285d1ac03c9c341f90c57330e5500f1717ee44f19423d1",
+  "is_mandatory": false
+}

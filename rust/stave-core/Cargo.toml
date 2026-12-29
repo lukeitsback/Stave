@@ -1,0 +1,29 @@
+[package]
+name = "stave-core"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+default = ["full"]
+android-slim = []
+lyrics = []
+full = ["android-slim", "lyrics", "dep:rusqlite", "dep:zip", "dep:walkdir", "dep:lofty", "dep:sha2"]
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+regex = "1"
+sha1 = "0.10"
+unicode-normalization = "0.1"
+url = "2"
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+zip = { version = "2", default-features = false, features = ["deflate"], optional = true }
+walkdir = { version = "2", optional = true }
+lofty = { version = "0.22", optional = true }
+sha2 = { version = "0.10", optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }

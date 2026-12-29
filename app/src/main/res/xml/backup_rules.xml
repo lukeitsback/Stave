@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Whitelist rigorosa (F-34): include esclusivamente preferenze UI/audio non sensibili.
+         I database Room live WAL/SHM (stave-library*.db*), le prefs cifrate/token/licenze/sync
+         (stave_auth_prefs, stave_license_*, stave_offline_secure_prefs, stave_sync_prefs*),
+         i download cifrati (.enc.stave) e tutte le cache temporanee sono esclusi di default:
+         la libreria utente viene sincronizzata autoritativamente tramite Stave Cloud Sync. -->
+    <include domain="sharedpref" path="stave_prefs.xml" />
+    <include domain="sharedpref" path="stave_audio_settings.xml" />
+    <include domain="sharedpref" path="stave_loudness_prefs.xml" />
+</full-backup-content>

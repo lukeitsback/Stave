@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html class="dark" lang="it"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Sonora - Lossless Audio Engine</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-highest": "#34343a",
+            "primary-fixed": "#e2e2e2",
+            "on-tertiary-fixed-variant": "#6900b3",
+            "tertiary": "#ffffff",
+            "on-primary-fixed-variant": "#454747",
+            "on-secondary-container": "#00424e",
+            "surface-container": "#1e1f25",
+            "surface-container-low": "#1a1b20",
+            "secondary-fixed": "#acedff",
+            "on-primary-fixed": "#1a1c1c",
+            "secondary": "#4cd7f6",
+            "surface-container-lowest": "#0d0e13",
+            "inverse-surface": "#e3e1e9",
+            "on-tertiary": "#490080",
+            "on-primary": "#2f3131",
+            "on-surface-variant": "#c4c7c8",
+            "on-background": "#e3e1e9",
+            "primary": "#ffffff",
+            "on-primary-container": "#636565",
+            "surface-variant": "#34343a",
+            "primary-fixed-dim": "#c6c6c7",
+            "outline-variant": "#444748",
+            "tertiary-fixed-dim": "#ddb7ff",
+            "surface-dim": "#121318",
+            "outline": "#8e9192",
+            "on-tertiary-container": "#8a33d9",
+            "error-container": "#93000a",
+            "surface-container-high": "#292a2f",
+            "surface-bright": "#38393e",
+            "tertiary-fixed": "#f0dbff",
+            "on-tertiary-fixed": "#2c0051",
+            "primary-container": "#e2e2e2",
+            "on-secondary-fixed": "#001f26",
+            "on-secondary-fixed-variant": "#004e5c",
+            "tertiary-container": "#f0dbff",
+            "secondary-container": "#03b5d3",
+            "surface-tint": "#c6c6c7",
+            "surface": "#121318",
+            "error": "#ffb4ab",
+            "background": "#121318",
+            "on-surface": "#e3e1e9",
+            "on-error-container": "#ffdad6",
+            "on-error": "#690005",
+            "inverse-primary": "#5d5f5f",
+            "inverse-on-surface": "#2f3036",
+            "secondary-fixed-dim": "#4cd7f6",
+            "on-secondary": "#003640"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter-desktop": "2rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "gutter": "1.5rem",
+            "margin": "1.5rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "margin-desktop": "2.5rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Plus Jakarta Sans"],
+            "headline-md": ["Plus Jakarta Sans"],
+            "mono-data": ["Plus Jakarta Sans"],
+            "label-md": ["Plus Jakarta Sans"],
+            "body-sm": ["Plus Jakarta Sans"],
+            "label-sm": ["Plus Jakarta Sans"],
+            "headline-lg": ["Plus Jakarta Sans"],
+            "body-md": ["Plus Jakarta Sans"],
+            "display-lg": ["Plus Jakarta Sans"],
+            "body-lg": ["Plus Jakarta Sans"],
+            "headline-lg-mobile": ["Plus Jakarta Sans"],
+            "display-xl": ["Plus Jakarta Sans"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "mono-data": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "500" }],
+            "label-md": ["13px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.06em", "fontWeight": "700" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "display-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.025em", "fontWeight": "700" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+            "headline-lg-mobile": ["26px", { "lineHeight": "34px", "letterSpacing": "-0.015em", "fontWeight": "700" }],
+            "display-xl": ["56px", { "lineHeight": "64px", "letterSpacing": "-0.03em", "fontWeight": "800" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-background text-on-background font-body-md antialiased selection:bg-secondary selection:text-on-secondary min-h-screen overflow-hidden flex flex-col">
+<!-- SideNavBar Component -->
+<aside class="hidden md:flex bg-surface-container-low/95 dark:bg-surface-container-low/95 backdrop-blur-lg border-r border-outline-variant/15 dark:border-outline-variant/15 shadow-2xl dark:shadow-none flex-col justify-between h-screen w-[260px] p-4 fixed left-0 top-0 overflow-y-auto z-30">
+<div class="flex flex-col gap-6">
+<!-- Brand Header -->
+<div class="flex items-center gap-3 px-2 py-3">
+<img src="logo.png" alt="Sonora Logo" class="w-9 h-9 object-contain drop-shadow-[0_0_12px_rgba(255,255,255,0.3)]">
+<div>
+<h1 class="text-headline-md font-headline-md font-extrabold text-primary dark:text-primary tracking-tight">Sonora</h1>
+<p class="text-body-sm text-outline font-mono-data">Lossless Audio Engine</p>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav class="flex flex-col gap-1">
+<a class="text-secondary dark:text-secondary font-semibold bg-surface-variant/50 dark:bg-surface-variant/50 rounded-lg px-3 py-2 flex items-center gap-3 transition-transform duration-150 active:scale-[0.99]" href="#">
+<span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">explore</span>
+<span class="text-label-md">Discover</span>
+</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface dark:hover:text-on-surface px-3 py-2 flex items-center gap-3 hover:bg-surface-variant/30 dark:hover:bg-surface-variant/35 transition-all duration-150 rounded-lg" href="#">
+<span class="material-symbols-outlined text-xl">grid_view</span>
+<span class="text-label-md">Browse</span>
+</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface dark:hover:text-on-surface px-3 py-2 flex items-center gap-3 hover:bg-surface-variant/30 dark:hover:bg-surface-variant/35 transition-all duration-150 rounded-lg" href="#">
+<span class="material-symbols-outlined text-xl">radio</span>
+<span class="text-label-md">Radio</span>
+</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface dark:hover:text-on-surface px-3 py-2 flex items-center gap-3 hover:bg-surface-variant/30 dark:hover:bg-surface-variant/35 transition-all duration-150 rounded-lg" href="#">
+<span class="material-symbols-outlined text-xl">library_music</span>
+<span class="text-label-md">Library</span>
+</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface dark:hover:text-on-surface px-3 py-2 flex items-center gap-3 hover:bg-surface-variant/30 dark:hover:bg-surface-variant/35 transition-all duration-150 rounded-lg" href="#">
+<span class="material-symbols-outlined text-xl">queue_music</span>
+<span class="text-label-md">Playlists</span>
+</a>
+</nav>
+<div class="h-[1px] bg-outline-variant/25 my-2"></div>
+<!-- Library Section -->
+<div class="flex flex-col gap-1">
+<p class="text-label-sm uppercase text-outline px-3 mb-1">My Music</p>
+<a class="text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface px-3 py-2 flex items-center gap-3 hover:bg-surface-variant/30 rounded-lg transition-all" href="#">
+<span class="material-symbols-outlined text-xl">download_done</span>
+<span class="text-label-md">Downloaded</span>
+</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant hover:text-on-surface px-3 py-2 flex items-center gap-3 hover:bg-surface-variant/30 rounded-lg transition-all" href="#">
+<span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">favorite</span>
+<span class="text-label-md">Favorites</span>
+</a>
+</div>
+</div>
+<!-- Sidebar CTA & Footer -->
+<div class="flex flex-col gap-4">
+<button class="w-full py-2.5 px-4 bg-gradient-to-r from-secondary to-secondary-container text-on-secondary rounded-xl text-label-md font-semibold shadow-lg shadow-secondary/10 hover:opacity-95 transition-all active:scale-95 flex items-center justify-center gap-2">
+<span class="material-symbols-outlined text-lg">add_box</span>
+        Create Playlist
+      </button>
+<div class="flex items-center gap-3 px-2 pt-2 border-t border-outline-variant/10">
+<div class="w-8 h-8 rounded-full bg-surface-container-highest overflow-hidden relative">
+<img class="w-full h-full object-cover" data-alt="A portrait of a young man with dark styling, listening intently to music through high-end studio headphones in a moody, softly lit room with cool cyan and obsidian tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAv4tPmcVMKI8X8U7i5aVwtu2tf5m9BRosKuoAuki9urm6bECfkn0DKfhYWn-hPjmy2hONNANqq2gW5R01RT7XbaGv0BcBhCp1FyVMzOpc7bqJjDjfPqspwqfPajdEcI-p7ufQpE2tCsd_8LpUUwsl3WE9LEI3uqQi-9tEQsoG07y_5STt3hjZ7-ylJDljGhH9AtCT-HGi0y2_HihGcRnwrA-LA33m8TETn6U4El-naWqwM0EuCIXys594Nxz5uJ9AAWidL6tGXMsOn"/>
+</div>
+<div class="flex flex-col overflow-hidden">
+<span class="text-label-md text-on-surface truncate">Luca Moretti</span>
+<span class="text-body-sm text-secondary">HiFi Master Tier</span>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Wrapper (shifted to accommodate fixed sidebar on desktop) -->
+<div class="flex-1 flex flex-col md:pl-[260px] pb-[96px] min-h-screen">
+<!-- TopNavBar Component -->
+<header class="bg-surface/90 dark:bg-surface/90 backdrop-blur-md docked full-width top-0 sticky z-40 border-b border-outline-variant/20 dark:border-outline-variant/20 shadow-sm dark:shadow-none backdrop-blur-xl flex justify-between items-center w-full px-6 py-3">
+<div class="flex items-center gap-4 flex-1 max-w-xl">
+<div class="relative w-full">
+<span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-outline">
+<span class="material-symbols-outlined text-lg">search</span>
+</span>
+<input class="w-full bg-surface-container-low/80 text-on-surface placeholder-outline text-body-md rounded-full pl-10 pr-4 py-2 border border-outline-variant/20 focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition-all" placeholder="Search artists, albums, tracks, or high-res audio..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<button class="px-3 py-1.5 bg-secondary/10 border border-secondary/30 rounded-full text-secondary text-label-md font-semibold flex items-center gap-1.5 hover:bg-secondary/20 transition-all active:scale-95">
+<span class="material-symbols-outlined text-base" style="font-variation-settings: 'FILL' 1;">bolt</span>
+          Upgrade HiFi
+        </button>
+<button class="w-10 h-10 rounded-full bg-surface-container hover:bg-surface-variant flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors duration-150 active:scale-95">
+<span class="material-symbols-outlined text-xl">notifications</span>
+</button>
+<button class="w-10 h-10 rounded-full bg-surface-container hover:bg-surface-variant flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors duration-150 active:scale-95">
+<span class="material-symbols-outlined text-xl">settings</span>
+</button>
+<div class="w-9 h-9 rounded-full overflow-hidden border border-secondary/40 shadow-sm">
+<img class="w-full h-full object-cover" data-alt="Close up user avatar profile picture showing an audiophile with glowing cyan rings in a dark acoustic room background, high resolution glassmorphism aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDeX4SG_uBOWtHgdR0DQqUdWS9bc6dXnJbz-Uod2Ica_L8rf51X8cyFJoJF78PL6uuWmKTGiNKwpnyKstufQs-T7yFEUZreJkzK8SOXXKQrSMEch-oymCwowlmiBjNfH3SkJPWVz-iQbh3IHO5nwQ-cnqIt8MmQbSP65qQIneIeth4IEemBo7vwazoqZFsTqa_vEtLERRTG9sRRk07PATMoyjuFaooAWYRSwsJ42RmkkTrMLByqG1gfhZsC8oqYjWBeNOz2HrTS06f_"/>
+</div>
+</div>
+</header>
+<!-- Scrollable Main Viewport -->
+<main class="flex-1 overflow-y-auto px-6 md:px-10 py-8 flex flex-col gap-10">
+<!-- Greeting Header & Ambient Backlight -->
+<section class="relative rounded-2xl overflow-hidden p-8 bg-gradient-to-r from-surface-container-low via-surface-container to-surface-container-high border border-outline-variant/15 shadow-xl">
+<div class="absolute -right-20 -top-20 w-80 h-80 bg-secondary/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="absolute right-40 -bottom-20 w-60 h-60 bg-tertiary-container/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+<div class="flex flex-col gap-2">
+<div class="flex items-center gap-2">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-label-sm font-label-sm uppercase bg-secondary/10 text-secondary border border-secondary/30">
+                Lossless Master
+              </span>
+<span class="text-body-sm text-outline">24-bit / 192kHz FLAC</span>
+</div>
+<h1 class="text-display-lg font-display-lg text-primary tracking-tight">Buon pomeriggio, Luca</h1>
+<p class="text-body-lg text-on-surface-variant max-w-xl">Your acoustic space is optimized. Master clock locked at 44.1kHz via USB Direct Stream.</p>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-6 py-3 bg-primary text-surface rounded-full text-label-md font-bold shadow-lg hover:scale-105 transition-all flex items-center gap-2">
+<span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+              Play Daily Mix
+            </button>
+<button class="p-3 bg-surface-container-highest/80 hover:bg-surface-variant text-on-surface rounded-full border border-outline-variant/30 transition-all">
+<span class="material-symbols-outlined text-xl">shuffle</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Ascolti Recenti Section -->
+<section class="flex flex-col gap-4">
+<div class="flex justify-between items-end">
+<div>
+<h2 class="text-headline-md font-headline-md text-primary">Ascolti Recenti</h2>
+<p class="text-body-sm text-outline">Recently played albums and high-res sessions</p>
+</div>
+<a class="text-label-md text-secondary hover:underline" href="#">See all</a>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+<!-- Album Card 1 -->
+<div class="group relative bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-xl p-3 flex flex-col gap-3 hover:border-outline-variant/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-square rounded-lg overflow-hidden bg-surface-container-highest shadow-inner">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Minimalist abstract dark cover art for electronic ambient album featuring deep obsidian geometric structures illuminated by neon cyan light in a high fidelity style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDQKONuovA7S3gIxtgMpf--lZcXplBFlEhpmcf-4F3WRW8WVVUNcI6XCTcw__9nlwl3jRtaSOmVgg_j-nHicS8lbATKzR100Nnw7ZSZ4IVws8Bxg3HOjPSrhmt-Q-rX1hvmlTY3rcSjO2qVQCy8GrIOriqzJZAWescH_TMLYkddLVnt51dPLDSHGb46JnSe1kjuWOw5klat8LOuY1ns6tiqNTeL1AkjE1-EQ5msCQh9AqFm8bX1WlfSCa0hI5zkxyaMV1HOtmuGSBs8"/>
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<button class="w-12 h-12 rounded-full bg-primary text-surface flex items-center justify-center shadow-lg hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</div>
+</div>
+<div class="flex flex-col">
+<span class="text-label-md text-on-surface truncate">Ethereal Resonance</span>
+<span class="text-body-sm text-outline truncate">Kiasmos • HiFi</span>
+</div>
+</div>
+<!-- Album Card 2 -->
+<div class="group relative bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-xl p-3 flex flex-col gap-3 hover:border-outline-variant/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-square rounded-lg overflow-hidden bg-surface-container-highest shadow-inner">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Dark moody jazz album art with blurred neon saxophone details against a deep charcoal and indigo background, professional studio master edition." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCThmg5I4Hko_D1ZP10oIaT1Yy_oMgBTDt0BnrHu0WlUJ-KaAnQvT0pHAx0iACEt0UEPtUoe4qLRpD2PQyKszFgoW-eQ_dsb3nmEmH5x7g6j0yRt0K8Jjt1Sp7XcuRtibkFjtBovnNMFiIsHJmGMbvwcl-7PQKzuapkUO6UJg2Zu7WTfU20UEzSCTBWQOMB7RJtBz8TyGB22SS0VlDF3tn65KWTi2pVJxj7PWW55qfo4TBfeEj5vGqHy2V0WYqLFWjecKPtDWrygLo5"/>
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<button class="w-12 h-12 rounded-full bg-primary text-surface flex items-center justify-center shadow-lg hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</div>
+</div>
+<div class="flex flex-col">
+<span class="text-label-md text-on-surface truncate">Midnight Blue Sessions</span>
+<span class="text-body-sm text-outline truncate">Miles Davis Trio</span>
+</div>
+</div>
+<!-- Album Card 3 -->
+<div class="group relative bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-xl p-3 flex flex-col gap-3 hover:border-outline-variant/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-square rounded-lg overflow-hidden bg-surface-container-highest shadow-inner">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Futuristic cyberpunk soundscape album art showcasing glowing soundwaves and digital grid textures in deep violet and cyan tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBcT7_St_8wYtQerPMzxIvsYRWXFkOX6o8qr7unxo4jfOxvaHq9WUD4DuJefIMHZvkvHbTXrKMOGIkJO5i19pfs4T9tZuMO3tdpZn5l-sQBD9UjjuWKv_tjeLC7WAINsIzX7kanbUjnbrJi4CX8-cibR0Sea_cYbzVheMAvv457MVt5qFGbxo5dn97aicRwmbDmnVvZ8shjyQlTnCPj5Ypur2tuz3ENtWXXg96wW00zKTDV8HDsr2e8vC2nwyrD-vsC4jWY_OHArpvc"/>
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<button class="w-12 h-12 rounded-full bg-primary text-surface flex items-center justify-center shadow-lg hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</div>
+</div>
+<div class="flex flex-col">
+<span class="text-label-md text-on-surface truncate">Synthetic Horizons</span>
+<span class="text-body-sm text-outline truncate">Jon Hopkins</span>
+</div>
+</div>
+<!-- Album Card 4 -->
+<div class="group relative bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-xl p-3 flex flex-col gap-3 hover:border-outline-variant/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-square rounded-lg overflow-hidden bg-surface-container-highest shadow-inner">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Minimalist classical piano masterclass album artwork with clean typography and soft obsidian lighting casting subtle shadows." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCZMFd_7woraNndhxtqNEy-amfOE_07UF2yZJJDSDnbeVLVp7QNnT5lnuJydBciKjWrgiLxSFjitb6P-REU9vRlEEeYWktsR54KNs-4Cc-nP6hMyW_7N6RPDkhkC5WfWPrPXTzmRfLWSsfrz0JZJLO8R_XtI4hU2t4wXbIHmCH8ALT5bPhjKO28a2Vf-T4K6fIu6HrFMqWNDH15feqCOnzEFcQyDBC3GPLC74w6bCDc5W9-eGfqKaQa_CmQEeCEfyr5qZGFS0iQCJZ8"/>
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<button class="w-12 h-12 rounded-full bg-primary text-surface flex items-center justify-center shadow-lg hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</div>
+</div>
+<div class="flex flex-col">
+<span class="text-label-md text-on-surface truncate">Bach: Goldberg Variations</span>
+<span class="text-body-sm text-outline truncate">Glenn Gould</span>
+</div>
+</div>
+<!-- Album Card 5 -->
+<div class="group relative bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-xl p-3 flex flex-col gap-3 hover:border-outline-variant/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-square rounded-lg overflow-hidden bg-surface-container-highest shadow-inner">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Deep house electronica vinyl record jacket design with textured dark concrete backgrounds and subtle iridescent cyan highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD860MTXuN6IqEQa9Hsq3C0p2CJShLRlE97W6nKzB5M8q7-1NHPCQvUmBL-CTqW1DtVO3wfi6PEm1WqbeP7HJrfWwn8SLPyEjs5VP3d1HVwtFyH-_2Ft8wXJ4Zgu9OFfAgBAMUhLMdWHbiNr_4pigpxy-pL0lsLL7vNhV6OBYllrGp7paYx82ovBwbhFCClpEHeCh6YktGvb-C0UR0WKCAN-k28KejQVdEbZBezc9UJahAhna_YvVPuiXOH_DHNvfbHHH3e5uO9Fdbp"/>
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<button class="w-12 h-12 rounded-full bg-primary text-surface flex items-center justify-center shadow-lg hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</div>
+</div>
+<div class="flex flex-col">
+<span class="text-label-md text-on-surface truncate">Subterranean Echoes</span>
+<span class="text-body-sm text-outline truncate">Bicep</span>
+</div>
+</div>
+<!-- Album Card 6 -->
+<div class="group relative bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-xl p-3 flex flex-col gap-3 hover:border-outline-variant/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-square rounded-lg overflow-hidden bg-surface-container-highest shadow-inner">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Cinematic orchestral soundtrack album art with moody dark dramatic clouds and single shaft of moonlight over a glassy lake." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAEwEWD8VK-7ruIwpiX28IShcvo8Lj89bByJtPsYWN_PL6Ggg-b_vhDwvvV_Ym8Hs4MSFI2dpxbpAa5zx47vK3LtOm_cVaeTlRVwKwqUt8GCpDRyuoc_vkFH_5X5ioN5Bjk4j0CsfboDhz_M1v_N6CAidt4qN9W-or2Z-Y8C6BPZ1F7H6nElPl1-GHR4Hu8VIY1k3dfIxuGs2XvHYlmkFjUaezBa6VuYLIkfAVITh8gtyjHZ9NC0gy4__tI_voapAXVieFEPvpeIWjb"/>
+<div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<button class="w-12 h-12 rounded-full bg-primary text-surface flex items-center justify-center shadow-lg hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</div>
+</div>
+<div class="flex flex-col">
+<span class="text-label-md text-on-surface truncate">Interstellar Archives</span>
+<span class="text-body-sm text-outline truncate">Hans Zimmer</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Top Classifiche Italia & Nuove Uscite Section -->
+<section class="flex flex-col gap-4">
+<div class="flex justify-between items-end">
+<div>
+<h2 class="text-headline-md font-headline-md text-primary">Top Classifiche Italia &amp; Nuove Uscite</h2>
+<p class="text-body-sm text-outline">Curated Italian charts and pristine master releases</p>
+</div>
+<a class="text-label-md text-secondary hover:underline" href="#">Explore charts</a>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+<!-- Chart Row Item 1 -->
+<div class="bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-xl p-4 flex items-center gap-4 hover:border-outline-variant/40 transition-all group">
+<span class="text-headline-md font-headline-md text-secondary w-6 text-center">01</span>
+<div class="w-14 h-14 rounded-lg overflow-hidden bg-surface-container-highest flex-shrink-0">
+<img class="w-full h-full object-cover" data-alt="High fidelity Italian indie pop album cover art with stark black and white portrait photography against dark moody studio lights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCTZUlAV7XPeikWqFxwL4D6hVKm315MIvzNOpIE93Cf2EwVtvNnHP7SK_SgmUeL7lmOBTYvDolOVdfCRWgjVZDke5_JS7N3n5IVFe-V1hnFb-eE0DFNA2zq6FizMXps6mDadaBWniI6bYWMkjtIfVpIS4UvZfGAhWhGulJIUPvSAMKrIInyJo6Uk0AASx9OzsjZKiEB7EJG0Dkfv2jVpew8vrWkBrWyYhMlgkTRFWb6M6H-6nHq5NLPbTEI0DCtA127gNZ6v1smmg3C"/>
+</div>
+<div class="flex flex-col flex-1 overflow-hidden">
+<span class="text-label-md text-on-surface truncate">Tutto Accade a Milano</span>
+<span class="text-body-sm text-outline truncate">Blanco • Master FLAC</span>
+<span class="text-mono-data text-secondary mt-0.5">#1 HiFi Charts Italy</span>
+</div>
+<button class="w-10 h-10 rounded-full bg-surface-container-highest group-hover:bg-primary group-hover:text-surface text-on-surface flex items-center justify-center transition-all">
+<span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</div>
+<!-- Chart Row Item 2 -->
+<div class="bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-xl p-4 flex items-center gap-4 hover:border-outline-variant/40 transition-all group">
+<span class="text-headline-md font-headline-md text-outline w-6 text-center">02</span>
+<div class="w-14 h-14 rounded-lg overflow-hidden bg-surface-container-highest flex-shrink-0">
+<img class="w-full h-full object-cover" data-alt="Modern alternative rock album cover featuring gritty neon light reflections on dark obsidian wet asphalt in downtown Rome." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwFFLCkx_Qq5ghrdcO8OtdLnw5hjBYkL3n5_UpywDOSjYF4oxAMeD23Y2T1dh-7yIW2RPQsTttuD-m1nC4N_Xnmob00PsIavaCQYZnDPh7XyPf22kWaMmp48q-qNaFrIyhZl-VFVvNOLmsaj_79IkwgBzS8Ovdso0eIOa34NR6jZ1jgLN50eWd2Q9exaz6eelTY1nhuNrJVKk44y1xCgsgYZ1lYjeI9joMaGVOBAkoTLcIlrhUZqgZLBv-jkiufAy6UF8ubHwxaYMz"/>
+</div>
+<div class="flex flex-col flex-1 overflow-hidden">
+<span class="text-label-md text-on-surface truncate">Notte Elettrica</span>
+<span class="text-body-sm text-outline truncate">Calcutta • 24-bit</span>
+<span class="text-mono-data text-secondary mt-0.5">+12% streams this week</span>
+</div>
+<button class="w-10 h-10 rounded-full bg-surface-container-highest group-hover:bg-primary group-hover:text-surface text-on-surface flex items-center justify-center transition-all">
+<span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</div>
+<!-- Chart Row Item 3 -->
+<div class="bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-xl p-4 flex items-center gap-4 hover:border-outline-variant/40 transition-all group">
+<span class="text-headline-md font-headline-md text-outline w-6 text-center">03</span>
+<div class="w-14 h-14 rounded-lg overflow-hidden bg-surface-container-highest flex-shrink-0">
+<img class="w-full h-full object-cover" data-alt="Sophisticated electronic jazz fusion album art with dark indigo gradient waves and crisp white minimal typography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXWa8-Bl2lT4zoVm1SB2mXzaT1SYuJ5XTrHp6riBxjeyrnK7YdQiHveEsgL-SCU4N4BbTrcmLb2I6N-7vVwpD1kZ5o98S6lPv4QiBzQrb38uW1gpOTit29KJue9HRlBg529sewgXDRPSSfKnin71Y6F0xnAdu579O-dmC1L3EyvrZzrJw-l0S2ZJctjk4_H_Ch2PS1qmSi0Zu21RMTxWVAkf0rKEd7Qa2OzSl7gIOMKkZ1l_UaRW_Z0zF3eOQfao1uL1nn_moYQo9T"/>
+</div>
+<div class="flex flex-col flex-1 overflow-hidden">
+<span class="text-label-md text-on-surface truncate">Orizzonti Sonori</span>
+<span class="text-body-sm text-outline truncate">Dardust • Lossless</span>
+<span class="text-mono-data text-secondary mt-0.5">New Entry • DSD 11.2MHz</span>
+</div>
+<button class="w-10 h-10 rounded-full bg-surface-container-highest group-hover:bg-primary group-hover:text-surface text-on-surface flex items-center justify-center transition-all">
+<span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</div>
+</div>
+</section>
+<!-- I tuoi Mix Quotidiani Section -->
+<section class="flex flex-col gap-4">
+<div class="flex justify-between items-end">
+<div>
+<h2 class="text-headline-md font-headline-md text-primary">I tuoi Mix Quotidiani</h2>
+<p class="text-body-sm text-outline">Personalized algorithmic soundscapes tailored to your listening habits</p>
+</div>
+<a class="text-label-md text-secondary hover:underline" href="#">View all mixes</a>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+<!-- Mix Card 1 -->
+<div class="group bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-2xl p-4 flex flex-col gap-4 hover:border-secondary/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-[16/10] rounded-xl overflow-hidden bg-surface-container-highest">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Vibrant abstract gradient mesh background combining deep obsidian, electric cyan, and soft purple for an immersive daily chill mix playlist cover." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBLzFi9VoLO85hl5-WSTNHoKpNPoED4KfJhH58wHa9mVdkbCwqPfyi7aWo6FdsBw8nQJDRik_nEbw-2DY2HuN7-ITnwXNS2zoGS8rioD1jcKe-fJ_OzS_x_QbmuGrqyDzahcmpWaghDHRuJa8o_-yjB9jmeR4C49PAGBL13RPMcEx6GBT6VYU4C8f8yMW7lcIs4P5qj0d6HgZblrsDevzdSSQqWw4KjfmN_99kUEwt6Ksc__i5aljutfpelwL-r9ej334SwM3S9d5aD"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent"></div>
+<div class="absolute bottom-3 left-3 flex items-center gap-2">
+<span class="px-2 py-0.5 rounded text-label-sm uppercase bg-secondary text-on-secondary font-bold">Mix 01</span>
+<span class="text-body-sm text-primary font-mono-data">50 tracks</span>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-headline-sm font-headline-sm text-primary">Ambient Focus Mix</h3>
+<p class="text-body-sm text-outline line-clamp-2">Brian Eno, Nils Frahm, Max Richter, and generative soundscapes for deep concentration.</p>
+</div>
+</div>
+<!-- Mix Card 2 -->
+<div class="group bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-2xl p-4 flex flex-col gap-4 hover:border-secondary/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-[16/10] rounded-xl overflow-hidden bg-surface-container-highest">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Dynamic energetic electronic neon waveform artwork against dark obsidian glass background for high tempo workout playlist." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAQJr2K1SDqjlsvGELhW2-rRL6Hvuw5XMg-1ujjYJdqrggCyyjvItCtNiTPJqJ-KVrg2TW8vqAH7BT8ac-HHsZekUneNhcfnMOQqIcU4TdVHkDQ1Tp7TjAf_w5LyFdGguLu1k_zcSxgkeO1X4jpV-rZJbIaEDKEu2JjhIFOPRKjjNH5h7UtpOVG3C_dvTAQAjYmjUAbLe6KGHxzoBwOvQ2WWk2WP-SRzhiAp75czQZh7nne8KQX0LOWrAu5FyuMPiPZb6VOnTVkrZYR"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent"></div>
+<div class="absolute bottom-3 left-3 flex items-center gap-2">
+<span class="px-2 py-0.5 rounded text-label-sm uppercase bg-secondary text-on-secondary font-bold">Mix 02</span>
+<span class="text-body-sm text-primary font-mono-data">45 tracks</span>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-headline-sm font-headline-sm text-primary">IDM &amp; Electronica</h3>
+<p class="text-body-sm text-outline line-clamp-2">Aphex Twin, Boards of Canada, Four Tet, and intricate IDM rhythms.</p>
+</div>
+</div>
+<!-- Mix Card 3 -->
+<div class="group bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-2xl p-4 flex flex-col gap-4 hover:border-secondary/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-[16/10] rounded-xl overflow-hidden bg-surface-container-highest">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Warm analog vinyl aesthetic with soft golden hour lighting reflecting off black grooved record surfaces for cozy jazz lounge playlist." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC04tm9KxsZ1AD_S0Rc3LZiUHkYqI4pWvWwJzYiTnoX5w9uRdNTI2YezOiSprIUZhWQgUIiuD3137FBzKNvmV8flea0glthiC_OULoFgjS8Ov9JVvrYX0hJ1AEQAxwXFsCNB336J4Mk8Kb1hxkxdmHK7ZP8nYUhAxlk5ERoWuDr2-VKVB2avTRPK_dQGkh8AgRCjVmiAa-hBMZycUv_0Sgz3sw5M-gsSxGf-FI9wdRM9nfDrQeo6wiDGjkGdIe9TAwnEI43Ah5DutEK"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent"></div>
+<div class="absolute bottom-3 left-3 flex items-center gap-2">
+<span class="px-2 py-0.5 rounded text-label-sm uppercase bg-secondary text-on-secondary font-bold">Mix 03</span>
+<span class="text-body-sm text-primary font-mono-data">60 tracks</span>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-headline-sm font-headline-sm text-primary">Late Night Jazz</h3>
+<p class="text-body-sm text-outline line-clamp-2">Chet Baker, Bill Evans, John Coltrane, and smoky nocturnal master recordings.</p>
+</div>
+</div>
+<!-- Mix Card 4 -->
+<div class="group bg-surface-container/72 backdrop-blur-lg border border-outline-variant/15 rounded-2xl p-4 flex flex-col gap-4 hover:border-secondary/40 hover:-translate-y-1 transition-all">
+<div class="relative aspect-[16/10] rounded-xl overflow-hidden bg-surface-container-highest">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Deep obsidian soundstage art with glowing blue fiber optic pulses representing high bitrate acoustic recordings." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAL48pzEH1g9WT6OiV_FhrAauf7xeOuqNI94Z8RCc5pbUFy1DGQaWS4LnCh8LY8yLqHeoY89ZYu9YeVWXuwY9z8wJOm1tooYMCjLGobJl9_C6_9rGrkdkrko3JkJYWDlsJaTKECBGMrLcDEcKewTeH5NNTU3HdMNFaho6TAPUo7EC-Q5obIWCuTf1jSp6yHo9PuZaR22QhfBg-inujdQVfa6LZ0w2nzcbQRtJbN2nFI2rJ4P6cKZn6PjPV1j1X4U0apeaZkzSvf1HEn"/>
+<div class="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent"></div>
+<div class="absolute bottom-3 left-3 flex items-center gap-2">
+<span class="px-2 py-0.5 rounded text-label-sm uppercase bg-secondary text-on-secondary font-bold">Mix 04</span>
+<span class="text-body-sm text-primary font-mono-data">38 tracks</span>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="text-headline-sm font-headline-sm text-primary">Acoustic Discovery</h3>
+<p class="text-body-sm text-outline line-clamp-2">Unplugged sessions, pristine vocal harmonics, and natural acoustic guitar fingerpicking.</p>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- Persistent Bottom Playback Bar Component -->
+<footer class="fixed bottom-0 left-0 md:left-[260px] right-0 h-[96px] bg-surface-container-low/90 backdrop-blur-2xl border-t border-outline-variant/20 px-6 flex items-center justify-between z-50 shadow-2xl">
+<!-- Track Info Section -->
+<div class="flex items-center gap-4 w-1/4">
+<div class="w-14 h-14 rounded-xl overflow-hidden bg-surface-container-highest shadow-md relative group flex-shrink-0">
+<img class="w-full h-full object-cover" data-alt="Miniature square album art thumbnail showing deep obsidian and cyan glowing waveforms, high contrast audiophile presentation." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBdMt4pU9TZR1GZsOi7c9alb9sxgy_3GssHJ-wmxq4d-H3vq9ZhTzUFGdMtp0_Fe3j3czzRuwNu_aZsFq4G_UaNCoAhTb5LGjaPS8NfV4LJic0QvcydmLe_5UO_Ielyy0X7m3HkYyZESR3kYhLLFrjRcW9kJpqPDloBGxw60q5I1MoJJLHEfAj0QgvYNdq70CcDi-UKrD6iljQtGH9slMgVU7fpWWJar-evKwjHJfD2etdOgtXtJFHdKda0jZrQJS4fNqwQc9OicMZX"/>
+<div class="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
+<span class="material-symbols-outlined text-white text-lg">open_in_full</span>
+</div>
+</div>
+<div class="flex flex-col overflow-hidden">
+<div class="flex items-center gap-2">
+<span class="text-label-md text-primary truncate">Obsidian Waves</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-secondary/15 text-secondary border border-secondary/30">FLAC 24/192</span>
+</div>
+<span class="text-body-sm text-outline truncate">Kiasmos • Stare (Remastered)</span>
+</div>
+<button class="text-outline hover:text-secondary transition-colors ml-2">
+<span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</button>
+</div>
+<!-- Playback Controls & Scrubber -->
+<div class="flex flex-col items-center gap-2 w-2/5 max-w-xl">
+<!-- Transport Buttons -->
+<div class="flex items-center gap-6">
+<button class="text-outline hover:text-primary transition-colors active:scale-95">
+<span class="material-symbols-outlined text-xl">shuffle</span>
+</button>
+<button class="text-on-surface hover:text-primary transition-colors active:scale-95">
+<span class="material-symbols-outlined text-2xl">skip_previous</span>
+</button>
+<button class="w-10 h-10 rounded-full bg-primary text-surface flex items-center justify-center hover:scale-105 shadow-lg shadow-primary/20 transition-all active:scale-95">
+<span class="material-symbols-outlined text-2xl" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<button class="text-on-surface hover:text-primary transition-colors active:scale-95">
+<span class="material-symbols-outlined text-2xl">skip_next</span>
+</button>
+<button class="text-outline hover:text-secondary transition-colors active:scale-95">
+<span class="material-symbols-outlined text-xl">repeat</span>
+</button>
+</div>
+<!-- Scrubber Bar -->
+<div class="flex items-center gap-3 w-full">
+<span class="text-mono-data text-outline">01:14</span>
+<div class="flex-1 h-1.5 bg-surface-container-highest rounded-full relative cursor-pointer group">
+<div class="absolute top-0 left-0 h-full w-[35%] bg-gradient-to-r from-secondary to-primary rounded-full relative">
+<div class="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-primary rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-opacity"></div>
+</div>
+</div>
+<span class="text-mono-data text-outline">04:32</span>
+</div>
+</div>
+<!-- Volume & Output Controls -->
+<div class="flex items-center justify-end gap-4 w-1/4">
+<button class="text-outline hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-xl">lyrics</span>
+</button>
+<button class="text-outline hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-xl">queue_music</span>
+</button>
+<button class="text-outline hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-xl">devices</span>
+</button>
+<div class="flex items-center gap-2">
+<button class="text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-xl">volume_up</span>
+</button>
+<div class="w-24 h-1.5 bg-surface-container-highest rounded-full relative cursor-pointer group">
+<div class="absolute top-0 left-0 h-full w-[75%] bg-primary rounded-full relative">
+<div class="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-primary rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-opacity"></div>
+</div>
+</div>
+</div>
+<button class="text-outline hover:text-primary transition-colors ml-2">
+<span class="material-symbols-outlined text-xl">fullscreen</span>
+</button>
+</div>
+</footer>
+</div>
+</body></html>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Whitelist rigorosa per backup cloud (F-34): solo preferenze UI/audio non sensibili.
+             Esclusi DB Room WAL live (stave-library*.db*), credenziali/token/Keystore,
+             licenze, stato sync per-account, download cifrati e cache temporanee. -->
+        <include domain="sharedpref" path="stave_prefs.xml" />
+        <include domain="sharedpref" path="stave_audio_settings.xml" />
+        <include domain="sharedpref" path="stave_loudness_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- Whitelist rigorosa per trasferimento dispositivo a dispositivo:
+             stessi criteri di sicurezza e integrità WAL del backup cloud. -->
+        <include domain="sharedpref" path="stave_prefs.xml" />
+        <include domain="sharedpref" path="stave_audio_settings.xml" />
+        <include domain="sharedpref" path="stave_loudness_prefs.xml" />
+    </device-transfer>
+</data-extraction-rules>

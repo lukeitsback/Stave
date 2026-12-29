@@ -1,0 +1,31 @@
+{
+  "id": "com.sonora.webplayer",
+  "name": "Sonora — Lossless Web Player",
+  "short_name": "Sonora",
+  "start_url": "./player.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060608",
+  "theme_color": "#060608",
+  "description": "Tutta la tua musica in alta fedeltà, zero pubblicità, testi karaoke sincronizzati, DSP studio-grade e ascolto condiviso.",
+  "categories": [
+    "music",
+    "entertainment",
+    "audio"
+  ],
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

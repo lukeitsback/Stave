@@ -1,0 +1,18 @@
+[package]
+name = "stave-ffi"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "stave_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+stave-core = { path = "../stave-core", default-features = false, features = ["android-slim"] }
+uniffi = { version = "0.28", features = ["cli"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+thiserror = "2"

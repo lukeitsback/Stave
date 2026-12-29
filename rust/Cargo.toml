@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["stave-core", "stave-ffi", "stave-desktop/src-tauri"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"

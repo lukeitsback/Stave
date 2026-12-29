@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="it" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sonora — Termini di Servizio & Informativa sulla Privacy</title>
+  
+  <!-- SEO & Social Meta Tags -->
+  <meta name="description" content="Termini di Servizio e Informativa sulla Privacy di Sonora: trasparenza, tutela dei dati degli utenti e conformità GDPR.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sonora — Termini di Servizio & Informativa sulla Privacy">
+  <meta property="og:description" content="Trasparenza, sicurezza crittografica e tutela della privacy nel progetto Sonora.">
+  <meta property="og:url" content="https://api.example.com/terms.html">
+  <meta name="theme-color" content="#060608">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
+
+  <!-- Font Ufficiale Sonora: Satoshi -->
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@900,800,700,600,500,400&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons via unpkg -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Satoshi"', 'sans-serif'],
+            display: ['"Satoshi"', 'sans-serif'],
+          },
+          colors: {
+            obsidian: {
+              void: '#060608',
+              surface: '#111217',
+              card: '#16181F',
+            },
+            sonora: {
+              green: '#1ED760',
+              emerald: '#10B981',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Satoshi', sans-serif;
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #060608; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 9999px; }
+
+    .glass-card {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.015) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.25s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-primary {
+      background: #FFFFFF;
+      color: #060608;
+      box-shadow: 0 0 30px rgba(255, 255, 255, 0.25);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 40px rgba(255, 255, 255, 0.45);
+      background: #F4F4F5;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #E4E2E0;
+      transition: all 0.2s ease;
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+  </style>
+</head>
+<body class="bg-[#060608] text-[#E4E2E0] antialiased selection:bg-emerald-500/30 selection:text-white min-h-screen flex flex-col">
+
+  <!-- Background Gradients -->
+  <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[500px] bg-emerald-500/10 rounded-full blur-[140px]"></div>
+    <div class="absolute bottom-10 -right-40 w-[500px] h-[500px] bg-emerald-700/5 rounded-full blur-[130px]"></div>
+  </div>
+
+  <!-- Header Nav -->
+  <header class="relative z-20 border-b border-white/5 bg-[#060608]/80 backdrop-blur-md sticky top-0">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3 hover:opacity-90 transition-opacity">
+        <img src="logo.png" alt="Sonora Logo" class="w-8 h-8 object-contain">
+        <span class="font-black tracking-widest text-base text-white">SONORA</span>
+      </a>
+
+      <div class="flex items-center gap-4">
+        <a href="/" class="text-xs sm:text-sm text-white/70 hover:text-white flex items-center gap-1.5 transition-colors">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span>Torna alla Home</span>
+        </a>
+        <a href="https://api.example.com/api/app/download" download class="btn-primary text-xs font-bold px-4 py-2 rounded-full hidden sm:inline-flex items-center gap-1.5">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Scarica APK</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Legal Container -->
+  <main class="relative z-10 flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+    
+    <!-- Title Badge & Intro -->
+    <div class="text-center mb-12">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-card text-xs font-semibold text-emerald-400 mb-4">
+        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+        <span>Trasparenza & Tutela Utente</span>
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mb-4">
+        Termini di Servizio & Privacy Policy
+      </h1>
+      <p class="text-white/60 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
+        Ultimo aggiornamento: Settembre 2026. Questo documento illustra con chiarezza i termini di utilizzo di Sonora, le modalità di tutela della riservatezza e il pieno rispetto della privacy dell'utente.
+      </p>
+    </div>
+
+    <!-- Quick Navigation Anchors -->
+    <div class="flex justify-center gap-3 mb-10">
+      <a href="#termini" class="btn-ghost px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 hover:text-white">
+        <i data-lucide="scale" class="w-4 h-4 text-emerald-400"></i>
+        <span>Termini di Servizio</span>
+      </a>
+      <a href="#privacy" class="btn-ghost px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 hover:text-white">
+        <i data-lucide="lock" class="w-4 h-4 text-emerald-400"></i>
+        <span>Privacy Policy (GDPR)</span>
+      </a>
+    </div>
+
+    <!-- SECTION 1: TERMINI DI SERVIZIO -->
+    <section id="termini" class="glass-card rounded-2xl p-6 sm:p-10 mb-10">
+      <div class="flex items-center gap-3 mb-6 pb-4 border-b border-white/10">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+          <i data-lucide="scale" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">Termini di Servizio</h2>
+          <p class="text-xs text-white/50">Condizioni d'uso dell'applicazione e dell'ecosistema Sonora</p>
+        </div>
+      </div>
+
+      <div class="space-y-8 text-sm sm:text-base text-white/80 leading-relaxed">
+        
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            1. Oggetto e Natura del Servizio
+          </h3>
+          <p class="text-white/70 text-sm">
+            Sonora è un'applicazione software indipendente per Android e un'infrastruttura client-side/proxy dedicata alla riproduzione musicale avanzata, all'ascolto offline e alla gestione personale della propria libreria audio. Sonora <strong>non memorizza né ospita file musicali protetti da copyright</strong> sui propri server proprietari; opera come gestore e stream reader per flussi multimediali accessibili pubblicamente a scopo di intrattenimento personale.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            2. Uso Personale e Condotta Ammessa
+          </h3>
+          <p class="text-white/70 text-sm">
+            L'utilizzo dell'app, delle funzioni di sincronizzazione Sonora Party Mode, dell'equalizzatore e delle API server è concesso a titolo <strong>esclusivamente personale, privato e non commerciale</strong>. È severamente vietato tentare di sovraccaricare l'infrastruttura, effettuare attacchi DoS/DDoS, abusare degli endpoint per scraping massivo o rivendere accessi e licenze a terzi.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            3. Account e Attivazione Anti-Bot (Double Opt-In)
+          </h3>
+          <p class="text-white/70 text-sm">
+            Al fine di prevenire la creazione fraudolenta di account automatizzati e proteggere il database, ogni nuova registrazione richiede la convalida dell'indirizzo email tramite codice OTP monouso (One-Time Password) a 6 cifre con scadenza temporale. L'utente è l'unico responsabile della segretezza della propria password.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            4. Sonora Pro e Piani VIP
+          </h3>
+          <p class="text-white/70 text-sm">
+            Il piano Pro e i pass VIP Sonora offrono funzionalità estese (bitrate studio-grade non compresso, download offline persistenti e sessioni Party illimitate). I codici di licenza sono individuali e soggetti a validazione server-side. Sonora si riserva il diritto di revocare licenze generate abusivamente o condivise in violazione dei presenti termini.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            5. Limitazione di Responsabilità & Continuità
+          </h3>
+          <p class="text-white/70 text-sm">
+            Il software e le API sono erogati «così come sono» ("as is"). Sebbene l'infrastruttura utilizzi server ad alta disponibilità con ridondanza di fallback, Sonora non risponde di eventuali disservizi o ritardi provocati da fornitori upstream, modifiche a protocolli di rete di terze parti o guasti di linea dell'utente finale.
+          </p>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- SECTION 2: PRIVACY POLICY (GDPR) -->
+    <section id="privacy" class="glass-card rounded-2xl p-6 sm:p-10 mb-12">
+      <div class="flex items-center gap-3 mb-6 pb-4 border-b border-white/10">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+          <i data-lucide="lock" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">Informativa sulla Privacy</h2>
+          <p class="text-xs text-white/50">Trattamento dei dati personali conforme al Regolamento UE 2016/679 (GDPR)</p>
+        </div>
+      </div>
+
+      <div class="space-y-8 text-sm sm:text-base text-white/80 leading-relaxed">
+
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            1. Principi Fondamentali e Minimizzazione
+          </h3>
+          <p class="text-white/70 text-sm">
+            La tutela della tua riservatezza è parte integrante dell'architettura di Sonora. Raccogliamo <strong>esclusivamente i dati tecnici strettamente indispensabili</strong> per consentirti di accedere al tuo profilo, sincronizzare la tua musica tra i tuoi dispositivi e proteggere il tuo account da intrusioni esterne.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            2. Quali Dati Trattiamo
+          </h3>
+          <ul class="list-disc list-inside space-y-2 text-white/70 text-sm pl-2">
+            <li><strong>Nome Utente e Indirizzo Email:</strong> trattati per autenticare l'accesso, prevenire abusi e inviare le comunicazioni di sicurezza (codice di verifica alla registrazione e token per il recupero della password smarrita).</li>
+            <li><strong>Password di Accesso:</strong> Sonora <em>non memorizza mai la tua password in chiaro</em>. Viene cifrata mediante algoritmo crittografico a senso unico PBKDF2-HMAC-SHA256 con salt casuale univoco.</li>
+            <li><strong>Libreria Musicale:</strong> playlist personali, preferiti e impostazioni dell'equalizzatore salvate per garantire la sincronizzazione automatica bidirezionale tra i dispositivi collegati al medesimo profilo.</li>
+            <li><strong>Dati di Connessione Tecnici:</strong> indirizzo IP e User-Agent, trattati temporaneamente ai fini della prevenzione di attacchi informatici e del rate-limiting.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            3. Zero Vendita a Terzi e Nessun Tracciamento Pubblicitario
+          </h3>
+          <p class="text-white/70 text-sm">
+            I tuoi dati personali e le tue abitudini musicali <strong>non vengono mai ceduti, venduti, scambiati o concessi in licenza a società terze, data broker o inserzionisti pubblicitari</strong>. Sonora non include tracker invasivi di profilazione commerciale.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            4. Misure di Sicurezza Crittografica
+          </h3>
+          <p class="text-white/70 text-sm">
+            Tutte le comunicazioni client-server sono protette dal protocollo TLS 1.3 con cifratura a 256-bit e certificati SSL automatici. Nell'applicazione mobile per Android, i token di accesso e le chiavi di sessione sono archiviati in modo sicuro e cifrati mediante l'Android Keystore hardware.
+          </p>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-white text-base mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+            5. Diritti dell'Interessato (Artt. 15-22 GDPR)
+          </h3>
+          <p class="text-white/70 text-sm mb-3">
+            In conformità alla normativa europea, l'utente gode in qualunque momento dei seguenti diritti:
+          </p>
+          <ul class="list-disc list-inside space-y-1.5 text-white/70 text-sm pl-2">
+            <li><strong>Diritto di Accesso:</strong> consultare e scaricare i propri dati personali associati all'account.</li>
+            <li><strong>Diritto di Rettifica:</strong> correggere o aggiornare il proprio profilo (nome visualizzato, avatar, email).</li>
+            <li><strong>Diritto alla Cancellazione (Diritto all'Oblio):</strong> richiedere la rimozione definitiva dell'account e di tutti i dati storici (playlist, preferiti e credenziali) dal database server.</li>
+            <li><strong>Diritto di Opposizione e Revoca del Consenso:</strong> disattivare il profilo in qualsiasi momento.</li>
+          </ul>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Support & Contact Card -->
+    <div class="glass-card rounded-2xl p-6 sm:p-8 text-center bg-gradient-to-b from-white/[0.04] to-transparent">
+      <h3 class="text-lg font-bold text-white mb-2">Hai domande sui Termini o sulla Privacy?</h3>
+      <p class="text-sm text-white/60 mb-6 max-w-md mx-auto">
+        Per richiedere l'esercizio dei tuoi diritti GDPR o per chiarimenti legali, contatta l'amministrazione Sonora.
+      </p>
+      <a href="mailto:contact@example.com" class="btn-ghost px-6 py-3 rounded-full text-xs font-semibold inline-flex items-center gap-2">
+        <i data-lucide="mail" class="w-4 h-4 text-emerald-400"></i>
+        <span>Contatta l'Amministrazione</span>
+      </a>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-white/5 py-10 px-4 sm:px-6 text-center text-xs text-white/40 relative z-10">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <img src="logo.png" alt="Sonora Logo" class="w-6 h-6 object-contain">
+        <span class="font-bold text-white text-sm">SONORA</span>
+        <span>&bull;</span>
+        <span>Player Musicale per Android</span>
+      </div>
+      <div class="flex items-center gap-4 flex-wrap justify-center">
+        <a href="/" class="text-white/60 hover:text-white transition-colors">Home</a>
+        <span>&bull;</span>
+        <a href="/terms.html" class="text-emerald-400 hover:text-white transition-colors">Termini & Privacy</a>
+        <span>&bull;</span>
+        <a href="https://api.example.com/api/app/download" download class="text-white/80 hover:text-white font-medium transition-colors">Scarica APK</a>
+        <span>&bull;</span>
+        <span>&copy; 2026 Sonora</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    lucide.createIcons();
+  </script>
+</body>
+</html>

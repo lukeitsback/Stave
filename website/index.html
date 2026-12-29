@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="it" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sonora — Tutta la tua musica, senza pubblicità</title>
+  
+  <!-- SEO & Social Meta Tags -->
+  <meta name="description" content="Sonora è il nuovo player musicale per Android: streaming in alta qualità, zero pubblicità, equalizzatore avanzato, testi karaoke, ascolto condiviso Sonora Party e download offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sonora — Tutta la tua musica, senza pubblicità">
+  <meta property="og:description" content="Streaming in alta qualità, zero interruzioni e ascolto condiviso. Scarica la beta per Android e ottieni 6 mesi di Sonora Pro gratis.">
+  <meta property="og:url" content="https://api.example.com">
+  <meta name="theme-color" content="#060608">
+
+  <!-- Favicon ufficiale Sonora (Emblema S dell'app) -->
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
+
+  <!-- Font Ufficiale Sonora: Satoshi (Fontshare Variable & Webfont) -->
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@900,800,700,600,500,400&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons via unpkg -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Satoshi"', 'sans-serif'],
+            display: ['"Satoshi"', 'sans-serif'],
+          },
+          colors: {
+            obsidian: {
+              void: '#060608',
+              surface: '#111217',
+              card: '#16181F',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Global Satoshi Typography */
+    body {
+      font-family: 'Satoshi', sans-serif;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #060608; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 9999px; }
+
+    /* Minimalist Obsidian Glass Card */
+    .glass-card {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.015) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: all 0.25s ease;
+    }
+    .glass-card:hover {
+      border-color: rgba(255, 255, 255, 0.18);
+      transform: translateY(-2px);
+    }
+
+    /* Primary Download Button */
+    .btn-primary {
+      background: #FFFFFF;
+      color: #060608;
+      box-shadow: 0 0 30px rgba(255, 255, 255, 0.25);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 40px rgba(255, 255, 255, 0.45);
+      background: #F4F4F5;
+    }
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #E4E2E0;
+      transition: all 0.2s ease;
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Background Ambient Lights */
+    .ambient-light {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(100px);
+      opacity: 0.16;
+      pointer-events-none;
+      z-index: 0;
+    }
+  </style>
+</head>
+
+<body class="bg-obsidian-void text-[#E4E2E0] antialiased overflow-x-hidden selection:bg-cyan-500/20 selection:text-cyan-300">
+
+  <!-- Ambient Light Gradients -->
+  <div class="ambient-light w-[500px] h-[500px] bg-cyan-500 -top-32 -left-32"></div>
+  <div class="ambient-light w-[600px] h-[600px] bg-purple-600 top-1/3 -right-40"></div>
+
+  <!-- ============================================================ -->
+  <!-- NAVBAR -->
+  <!-- ============================================================ -->
+  <nav class="sticky top-0 z-50 w-full border-b border-white/5 bg-obsidian-void/80 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
+      
+      <!-- Brand Logo con l'emblema ufficiale dell'App -->
+      <a href="#" class="flex items-center gap-3 group">
+        <img src="logo.png" alt="Sonora Logo" class="w-10 h-10 object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.35)] group-hover:scale-105 transition-transform">
+        <span class="font-extrabold text-2xl tracking-wider text-white">SONORA</span>
+      </a>
+
+      <!-- Desktop Links -->
+      <div class="hidden md:flex items-center gap-8 text-sm font-medium text-white/70">
+        <a href="player.html" class="text-cyan-400 hover:text-cyan-300 transition-colors font-semibold flex items-center gap-1.5">
+          <i data-lucide="play" class="w-3.5 h-3.5 fill-cyan-400"></i> Web Player
+        </a>
+        <a href="#funzionalita" class="hover:text-white transition-colors">Funzionalità</a>
+        <a href="#promo-beta" class="hover:text-white transition-colors">Offerta Beta</a>
+        <a href="#faq" class="hover:text-white transition-colors">Domande Frequenti</a>
+      </div>
+
+      <!-- Right Action -->
+      <div class="flex items-center gap-3">
+        <a href="player.html" class="hidden sm:inline-flex px-4 py-2 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-xs font-bold hover:bg-cyan-500/25 transition-all items-center gap-1.5 shadow-sm">
+          <i data-lucide="music" class="w-3.5 h-3.5"></i>
+          <span>Apri Web Player</span>
+        </a>
+        <a href="https://api.example.com/api/app/download" download class="btn-primary px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-2">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Scarica APK</span>
+        </a>
+      </div>
+
+    </div>
+  </nav>
+
+  <!-- ============================================================ -->
+  <!-- HERO SECTION -->
+  <!-- ============================================================ -->
+  <section class="relative pt-12 pb-20 md:pt-20 md:pb-28 px-4 sm:px-6 max-w-6xl mx-auto z-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      
+      <!-- Left Column: Copy & Actions -->
+      <div class="lg:col-span-7 flex flex-col items-start space-y-7 text-left">
+        
+        <!-- Beta Offer Pill -->
+        <div class="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-purple-500/10 via-cyan-500/10 to-transparent border border-white/10 shadow-sm">
+          <span class="flex h-2 w-2 rounded-full bg-emerald-400"></span>
+          <span class="text-xs font-semibold text-white/90">Beta Aperta</span>
+          <span class="text-xs text-purple-300 font-bold">&bull; 6 Mesi di Sonora Pro in Regalo 🎁</span>
+        </div>
+
+        <!-- Main Headline in Satoshi -->
+        <h1 class="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.15]">
+          Tutta la tua musica.<br>
+          <span class="bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-cyan-400">
+            Senza pubblicità.
+          </span>
+        </h1>
+
+        <!-- Subtitle -->
+        <p class="text-base sm:text-lg text-white/70 max-w-xl font-normal leading-relaxed">
+          Sonora è il player musicale completo per Android: streaming in alta definizione, equalizzatore avanzato per le tue cuffie, testi karaoke sincronizzati, ascolto in tempo reale con gli amici e download offline.
+        </p>
+
+        <!-- CTA Download Area -->
+        <div class="w-full sm:w-auto flex flex-col space-y-3 pt-2">
+          
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <a href="player.html" class="btn-primary px-8 py-4 rounded-2xl flex items-center justify-center gap-3 shadow-lg shadow-white/10">
+              <i data-lucide="play" class="w-5 h-5 text-black fill-black"></i>
+              <span class="font-bold text-base tracking-wide">Ascolta sul Web</span>
+            </a>
+
+            <a href="https://api.example.com/api/app/download" download class="btn-ghost px-6 py-4 rounded-2xl flex items-center justify-center gap-2.5 text-sm font-semibold hover:bg-white/10">
+              <i data-lucide="download" class="w-4 h-4 text-cyan-400"></i>
+              <span>Scarica APK (Android)</span>
+            </a>
+
+            <button onclick="copyDownloadLink()" class="btn-ghost px-4 py-4 rounded-2xl flex items-center justify-center gap-2 text-sm font-medium" title="Copia link per condividerlo">
+              <i data-lucide="share-2" class="w-4 h-4 text-white/60"></i>
+            </button>
+          </div>
+
+          <!-- Synthetic Android Reminder (User Preferred) -->
+          <p class="text-xs text-white/50 flex items-center gap-1.5 pt-1">
+            <i data-lucide="info" class="w-3.5 h-3.5 text-white/40 shrink-0"></i>
+            <span>Compatibile con Android 7.0+ &bull; Abilita <em>"origini sconosciute"</em> al primo avvio se richiesto</span>
+          </p>
+
+        </div>
+
+      </div>
+
+      <!-- Right Column: Minimal Phone Mockup -->
+      <div class="lg:col-span-5 flex justify-center">
+        
+        <div class="w-full max-w-[320px] rounded-[38px] p-2.5 bg-gradient-to-b from-white/15 to-white/5 shadow-2xl border border-white/10 backdrop-blur-xl">
+          <div class="w-full rounded-[30px] bg-obsidian-surface overflow-hidden border border-black/40 flex flex-col relative shadow-inner">
+            
+            <!-- Real HTML5 Audio Element for landing page demo -->
+            <audio id="demo-audio" preload="none"></audio>
+
+            <!-- Top Status Bar -->
+            <div class="w-full h-7 px-5 flex items-center justify-between text-[11px] text-white/50 pt-2">
+              <span id="demo-clock">12:30</span>
+              <div class="w-16 h-3 bg-black rounded-full mx-auto"></div>
+              <div class="flex items-center gap-1">
+                <i data-lucide="wifi" class="w-3 h-3"></i>
+                <i data-lucide="battery" class="w-3 h-3"></i>
+              </div>
+            </div>
+
+            <!-- In-App Header con Logo Ufficiale -->
+            <div class="px-5 pt-3 pb-2 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <img src="logo.png" alt="Emblema" class="w-5 h-5 object-contain">
+                <span class="font-bold text-xs tracking-wider text-white">IN RIPRODUZIONE</span>
+              </div>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-bold">SONORA PRO 👑</span>
+            </div>
+
+            <!-- Album Artwork -->
+            <div class="px-5 py-3 flex flex-col items-center">
+              <div class="w-52 h-52 rounded-2xl overflow-hidden relative shadow-xl border border-white/10">
+                <img id="demo-cover" src="https://cdn-images.dzcdn.net/images/cover/39dfa9a74d9cbf5408b8eb916d8ddc42/500x500-000000-80-0-0.jpg" alt="Cover" class="w-full h-full object-cover">
+                <div class="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-sm text-[10px] text-cyan-300 font-medium">
+                  Alta Fedeltà
+                </div>
+              </div>
+            </div>
+
+            <!-- Track Info -->
+            <div class="px-6 flex items-center justify-between">
+              <div>
+                <h3 id="demo-title" class="font-bold text-sm text-white truncate max-w-[180px]">Sorry Scusa Lo Siento</h3>
+                <p id="demo-artist" class="text-xs text-white/50 truncate max-w-[180px]">Pinguini Tattici Nucleari</p>
+              </div>
+              <i data-lucide="heart" class="w-4 h-4 text-emerald-400 fill-emerald-400"></i>
+            </div>
+
+            <!-- Waveform Animation -->
+            <div class="px-6 pt-3">
+              <div id="demo-waveform" class="flex items-end justify-between gap-[3px] h-7 px-1">
+                <div class="demo-wave-bar w-1 bg-cyan-400/80 rounded-full h-3 transition-all duration-200"></div>
+                <div class="demo-wave-bar w-1 bg-cyan-400 rounded-full h-5 transition-all duration-200"></div>
+                <div class="demo-wave-bar w-1 bg-white rounded-full h-7 transition-all duration-200"></div>
+                <div class="demo-wave-bar w-1 bg-purple-400 rounded-full h-4 transition-all duration-200"></div>
+                <div class="demo-wave-bar w-1 bg-purple-400/80 rounded-full h-6 transition-all duration-200"></div>
+                <div class="demo-wave-bar w-1 bg-cyan-400 rounded-full h-4 transition-all duration-200"></div>
+                <div class="demo-wave-bar w-1 bg-white rounded-full h-7 transition-all duration-200"></div>
+                <div class="demo-wave-bar w-1 bg-purple-400 rounded-full h-5 transition-all duration-200"></div>
+                <div class="demo-wave-bar w-1 bg-cyan-400/80 rounded-full h-3 transition-all duration-200"></div>
+              </div>
+
+              <!-- Progress Bar -->
+              <div class="w-full bg-white/10 h-1.5 rounded-full mt-2 overflow-hidden">
+                <div id="demo-progress" class="bg-gradient-to-r from-cyan-400 to-purple-400 h-full w-[0%] rounded-full transition-all duration-100"></div>
+              </div>
+              <div class="flex justify-between text-[9px] text-white/40 mt-1 font-mono">
+                <span id="demo-time-elapsed">0:00</span>
+                <span id="demo-time-total">3:20</span>
+              </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="px-6 py-4 flex items-center justify-between">
+              <button onclick="switchDemoTrack(-1)" class="text-white/60 hover:text-white transition-colors" title="Precedente">
+                <i data-lucide="skip-back" class="w-4 h-4"></i>
+              </button>
+              
+              <button onclick="toggleDemoPlayback()" class="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all" title="Riproduci anteprima">
+                <i id="demo-play-icon" data-lucide="play" class="w-5 h-5 fill-black ml-0.5"></i>
+              </button>
+
+              <button onclick="switchDemoTrack(1)" class="text-white/60 hover:text-white transition-colors" title="Successivo">
+                <i data-lucide="skip-forward" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Sonora Party Pill -->
+            <div class="px-5 pb-4">
+              <div class="w-full py-1.5 px-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between text-[10px]">
+                <span class="text-white/70">👥 Sonora Party Attivo</span>
+                <span class="text-purple-300 font-bold">In Sintonia</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- MAIN APP FEATURES (LE FUNZIONALITÀ COMPLETE DELL'APP) -->
+  <!-- ============================================================ -->
+  <section id="funzionalita" class="py-20 px-4 sm:px-6 max-w-6xl mx-auto z-10 relative">
+    
+    <div class="text-center max-w-2xl mx-auto mb-16 space-y-3">
+      <h2 class="text-xs uppercase tracking-widest text-cyan-400 font-bold">Esperienza Musicale Completa</h2>
+      <h3 class="text-3xl sm:text-4xl font-extrabold text-white">Tutte le funzioni create per i tuoi ascolti</h3>
+      <p class="text-sm text-white/60">Progettato da zero per darti il controllo totale sui tuoi brani, a casa o in viaggio.</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      
+      <!-- Feature 1: Zero Pubblicità -->
+      <div class="glass-card rounded-3xl p-6 flex flex-col">
+        <div class="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-5">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Zero Pubblicità</h3>
+        <p class="text-sm text-white/65 leading-relaxed">
+          Ascolta i tuoi artisti senza alcuna interruzione. Nessuno spot vocale né banner promozionale durante i tuoi brani.
+        </p>
+      </div>
+
+      <!-- Feature 2: Equalizzatore Audiofilo DSP -->
+      <div class="glass-card rounded-3xl p-6 flex flex-col">
+        <div class="w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 mb-5">
+          <i data-lucide="sliders" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Equalizzatore a 5 Bande</h3>
+        <p class="text-sm text-white/65 leading-relaxed">
+          Modella il suono su misura per le tue cuffie o casse Bluetooth con regolazione frequenze, Bass Boost e 3D Spatial.
+        </p>
+      </div>
+
+      <!-- Feature 3: Sonora Party Sincrono -->
+      <div class="glass-card rounded-3xl p-6 flex flex-col">
+        <div class="w-11 h-11 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 mb-5">
+          <i data-lucide="users" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Sonora Party</h3>
+        <p class="text-sm text-white/65 leading-relaxed">
+          Crea una stanza e ascolta la stessa musica contemporaneamente con i tuoi amici su più telefoni, perfettamente sincronizzati.
+        </p>
+      </div>
+
+      <!-- Feature 4: Testi Karaoke Sincronizzati -->
+      <div class="glass-card rounded-3xl p-6 flex flex-col">
+        <div class="w-11 h-11 rounded-xl bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 mb-5">
+          <i data-lucide="mic" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Testi Karaoke Live</h3>
+        <p class="text-sm text-white/65 leading-relaxed">
+          Canta insieme alle tue canzoni preferite con i testi che scorrono automaticamente riga per riga a ritmo di musica.
+        </p>
+      </div>
+
+      <!-- Feature 5: Download Offline -->
+      <div class="glass-card rounded-3xl p-6 flex flex-col">
+        <div class="w-11 h-11 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-5">
+          <i data-lucide="download-cloud" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Download Offline</h3>
+        <p class="text-sm text-white/65 leading-relaxed">
+          Salva interi album e playlist sul tuo dispositivo per ascoltarli ovunque, anche in modalità aereo o senza connessione dati.
+        </p>
+      </div>
+
+      <!-- Feature 6: Importatore Playlist 1-Tap -->
+      <div class="glass-card rounded-3xl p-6 flex flex-col">
+        <div class="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 mb-5">
+          <i data-lucide="import" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Importa le tue Playlist</h3>
+        <p class="text-sm text-white/65 leading-relaxed">
+          Passa a Sonora senza perdere nulla: incolla il link della tua playlist Spotify o Deezer per trasferirla all'istante.
+        </p>
+      </div>
+
+      <!-- Feature 7: Sincronizzazione Cloud Account -->
+      <div class="glass-card rounded-3xl p-6 flex flex-col">
+        <div class="w-11 h-11 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 mb-5">
+          <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Libreria Sincronizzata</h3>
+        <p class="text-sm text-white/65 leading-relaxed">
+          I tuoi brani preferiti, la cronologia e le tue playlist rimangono sempre salvati e sincronizzati tra tutti i tuoi dispositivi.
+        </p>
+      </div>
+
+      <!-- Feature 8: Background Play & Android Auto -->
+      <div class="glass-card rounded-3xl p-6 flex flex-col">
+        <div class="w-11 h-11 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400 mb-5">
+          <i data-lucide="headphones" class="w-5 h-5"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Background & Auto</h3>
+        <p class="text-sm text-white/65 leading-relaxed">
+          Ascolta a schermo spento con controlli nella tendina notifiche, supporto per i tasti delle cuffie e Bluetooth in auto.
+        </p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- BETA PROMOTIONAL CARD -->
+  <!-- ============================================================ -->
+  <section id="promo-beta" class="py-12 px-4 sm:px-6 max-w-4xl mx-auto z-10 relative">
+    <div class="glass-card rounded-3xl p-8 sm:p-10 border border-purple-500/20 bg-gradient-to-r from-purple-950/20 via-obsidian-surface to-cyan-950/20 flex flex-col sm:flex-row items-center justify-between gap-6">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-2xl bg-purple-500/20 flex items-center justify-center text-purple-300 shrink-0">
+          <i data-lucide="gift" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h4 class="text-lg font-bold text-white">6 Mesi di Sonora Pro Inclusi 👑</h4>
+          <p class="text-xs sm:text-sm text-white/70 mt-1">
+            Tutti gli utenti che registrano un account durante questa fase di beta riceveranno automaticamente <strong>6 mesi di Sonora Pro gratuiti</strong> con tutte le funzioni sbloccate.
+          </p>
+        </div>
+      </div>
+      <a href="https://api.example.com/api/app/download" download class="btn-primary px-6 py-3.5 rounded-xl text-xs font-bold whitespace-nowrap">
+        Scarica la Beta
+      </a>
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- DOMANDE FREQUENTI (FAQ GENERICHE E CHIARE) -->
+  <!-- ============================================================ -->
+  <section id="faq" class="py-20 px-4 sm:px-6 max-w-4xl mx-auto z-10 relative">
+    
+    <div class="text-center max-w-2xl mx-auto mb-14 space-y-3">
+      <h2 class="text-xs uppercase tracking-widest text-purple-400 font-bold">Domande Frequenti</h2>
+      <h3 class="text-3xl font-extrabold text-white">Tutto ciò che c'è da sapere su Sonora</h3>
+    </div>
+
+    <div class="space-y-4">
+      
+      <!-- FAQ 1: Offerta 6 mesi -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 focus:outline-none">
+          <span class="font-semibold text-white text-base">Come funziona la promozione dei 6 mesi di Sonora Pro gratis?</span>
+          <i data-lucide="chevron-down" class="w-5 h-5 text-white/50 transition-transform duration-300"></i>
+        </button>
+        <div class="faq-content hidden px-6 pb-6 text-sm text-white/70 leading-relaxed border-t border-white/5 pt-4">
+          È semplicissimo: registrando un account durante questa fase di beta aperta, il tuo profilo riceverà automaticamente 6 mesi di abbonamento Sonora Pro senza dover inserire carte di credito o metodi di pagamento. Avrai accesso completo ai download offline, all'equalizzatore e a Sonora Party.
+        </div>
+      </div>
+
+      <!-- FAQ 2: Ascolto offline -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 focus:outline-none">
+          <span class="font-semibold text-white text-base">Posso ascoltare la musica quando non ho connessione internet?</span>
+          <i data-lucide="chevron-down" class="w-5 h-5 text-white/50 transition-transform duration-300"></i>
+        </button>
+        <div class="faq-content hidden px-6 pb-6 text-sm text-white/70 leading-relaxed border-t border-white/5 pt-4">
+          Sì. Con la funzione di download offline puoi salvare qualsiasi brano, album o playlist direttamente nella memoria del tuo smartphone per ascoltarli in aereo, in treno o ovunque senza consumare giga.
+        </div>
+      </div>
+
+      <!-- FAQ 3: Sonora Party -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 focus:outline-none">
+          <span class="font-semibold text-white text-base">Come funziona l'ascolto condiviso Sonora Party con gli amici?</span>
+          <i data-lucide="chevron-down" class="w-5 h-5 text-white/50 transition-transform duration-300"></i>
+        </button>
+        <div class="faq-content hidden px-6 pb-6 text-sm text-white/70 leading-relaxed border-t border-white/5 pt-4">
+          Uno dei partecipanti crea una stanza con un tocco e riceve un codice numerico (es. <code>#8492</code>). Condividendo il codice con amici o familiari, tutti ascolteranno la stessa musica contemporaneamente in perfetta sincronia, con la possibilità di aggiungere brani alla coda condivisa.
+        </div>
+      </div>
+
+      <!-- FAQ 4: Importazione playlist -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 focus:outline-none">
+          <span class="font-semibold text-white text-base">Come faccio a trasferire le mie playlist da Spotify o altri servizi?</span>
+          <i data-lucide="chevron-down" class="w-5 h-5 text-white/50 transition-transform duration-300"></i>
+        </button>
+        <div class="faq-content hidden px-6 pb-6 text-sm text-white/70 leading-relaxed border-t border-white/5 pt-4">
+          All'interno della sezione <em>Libreria</em> di Sonora trovi la funzione <em>"Importa Playlist"</em>. Ti basta copiare il link pubblico della tua playlist da Spotify, Deezer o Apple Music e incollarlo nell'app: Sonora riconoscerà i brani e li aggiungerà automaticamente alla tua libreria.
+        </div>
+      </div>
+
+      <!-- FAQ 5: Background play -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 focus:outline-none">
+          <span class="font-semibold text-white text-base">L'app continua a suonare a schermo spento e con altre app aperte?</span>
+          <i data-lucide="chevron-down" class="w-5 h-5 text-white/50 transition-transform duration-300"></i>
+        </button>
+        <div class="faq-content hidden px-6 pb-6 text-sm text-white/70 leading-relaxed border-t border-white/5 pt-4">
+          Certamente. Sonora è progettata per la massima efficienza su Android: puoi bloccare lo schermo, navigare in altre applicazioni o collegare il telefono all'auto tramite Bluetooth. La notifica multimediale ti permette di mettere in pausa o saltare traccia in ogni momento.
+        </div>
+      </div>
+
+      <!-- FAQ 6: Aggiornamenti -->
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 focus:outline-none">
+          <span class="font-semibold text-white text-base">Come riceverò i futuri aggiornamenti dell'applicazione?</span>
+          <i data-lucide="chevron-down" class="w-5 h-5 text-white/50 transition-transform duration-300"></i>
+        </button>
+        <div class="faq-content hidden px-6 pb-6 text-sm text-white/70 leading-relaxed border-t border-white/5 pt-4">
+          Non sarà necessario tornare sul sito a scaricare nuovi file a mano. Sonora integra un sistema di aggiornamento in-app automatico: non appena viene rilasciata una nuova versione, l'app ti avviserà e potrai aggiornarla direttamente con un tocco.
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============================================================ -->
+  <!-- FOOTER -->
+  <!-- ============================================================ -->
+  <footer class="border-t border-white/5 py-12 px-4 sm:px-6 text-center text-xs text-white/40">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <img src="logo.png" alt="Sonora Logo" class="w-6 h-6 object-contain">
+        <span class="font-bold text-white text-sm">SONORA</span>
+        <span>&bull;</span>
+        <span>Player Musicale per Android</span>
+      </div>
+      <div class="flex items-center gap-4 flex-wrap justify-center">
+        <a href="#funzionalita" class="text-white/60 hover:text-white transition-colors">Funzionalità</a>
+        <span>&bull;</span>
+        <a href="#faq" class="text-white/60 hover:text-white transition-colors">FAQ</a>
+        <span>&bull;</span>
+        <a href="/terms.html" class="text-white/60 hover:text-white transition-colors">Termini & Privacy</a>
+        <span>&bull;</span>
+        <a href="https://api.example.com/api/app/download" download class="text-white/80 hover:text-white font-medium transition-colors">Scarica APK</a>
+        <span>&bull;</span>
+        <span>&copy; 2026 Sonora</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none px-4 py-3 rounded-2xl bg-white text-black font-semibold text-xs shadow-2xl flex items-center gap-2">
+    <i data-lucide="check" class="w-4 h-4 text-emerald-600"></i>
+    <span id="toast-msg">Link copiato negli appunti!</span>
+  </div>
+
+  <!-- Scripts -->
+  <script>
+    lucide.createIcons();
+
+    // FAQ Accordion Toggle
+    function toggleFaq(button) {
+      const content = button.nextElementSibling;
+      const icon = button.querySelector('[data-lucide="chevron-down"]');
+      const isHidden = content.classList.contains('hidden');
+      
+      document.querySelectorAll('.faq-content').forEach(c => c.classList.add('hidden'));
+      document.querySelectorAll('[data-lucide="chevron-down"]').forEach(i => i.classList.remove('rotate-180'));
+
+      if (isHidden) {
+        content.classList.remove('hidden');
+        if (icon) icon.classList.add('rotate-180');
+      }
+    }
+
+    // Copy Download Link
+    function copyDownloadLink() {
+      navigator.clipboard.writeText('https://api.example.com/api/app/download').then(() => {
+        const toast = document.getElementById('toast');
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 2500);
+      });
+    }
+
+    // Real Demo Tracks with live audio stream resolution via Deezer JSONP
+    const tracks = [
+      {
+        title: "Sorry Scusa Lo Siento",
+        artist: "Pinguini Tattici Nucleari",
+        cover: "https://cdn-images.dzcdn.net/images/cover/39dfa9a74d9cbf5408b8eb916d8ddc42/500x500-000000-80-0-0.jpg",
+        stream: "https://cdnt-preview.dzcdn.net/api/1/1/9/d/b/0/9db5ff675fb3b1987fe722a01cc3d81d.mp3",
+        dzId: "4022226191"
+      },
+      {
+        title: "100 MESSAGGI",
+        artist: "Lazza",
+        cover: "https://cdn-images.dzcdn.net/images/cover/bc7a19a05dfeae5a71507f38ee76f3e4/500x500-000000-80-0-0.jpg",
+        stream: "https://cdnt-preview.dzcdn.net/api/1/1/3/1/3/0/3133d76188876245b1f264b885ef57ff.mp3",
+        dzId: "2668545802"
+      },
+      {
+        title: "Starboy",
+        artist: "The Weeknd, Daft Punk",
+        cover: "https://cdn-images.dzcdn.net/images/cover/134778e4c4f19ea71c82408300925a9a/500x500-000000-80-0-0.jpg",
+        stream: "https://cdnt-preview.dzcdn.net/api/1/1/1/b/e/0/1be08ff39088ff515ae4ae9d8f635c34.mp3",
+        dzId: "135118674"
+      }
+    ];
+    let idx = 0;
+    const demoAudio = document.getElementById('demo-audio');
+    let waveInterval = null;
+
+    function formatTime(s) {
+      if (!s || isNaN(s) || s < 0) return '0:00';
+      const m = Math.floor(s / 60);
+      const sec = Math.floor(s % 60);
+      return `${m}:${sec < 10 ? '0' : ''}${sec}`;
+    }
+
+    async function fetchFreshDemoStream(track) {
+      if (!track || !track.dzId) return (track && track.stream) || '';
+      const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+      try {
+        const base = (typeof window !== 'undefined' && (window.SONORA_API_BASE || window.location.origin)) || 'https://api.example.com';
+        const targetUrl = `${base.replace(/\/+$/, '')}/api/deezer/track/${track.dzId}`;
+        const res = await fetch(targetUrl, controller ? { signal: controller.signal } : {});
+        if (timer) clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.preview) {
+            track.stream = data.preview;
+            return data.preview;
+          }
+        }
+      } catch (err) {
+        if (timer) clearTimeout(timer);
+        console.warn('[Sonora Demo] Fetch fresh stream via backend proxy fallback:', err);
+      }
+      return track.stream;
+    }
+
+    function updateWaveform(active) {
+      const bars = document.querySelectorAll('.demo-wave-bar');
+      if (active) {
+        if (!waveInterval) {
+          waveInterval = setInterval(() => {
+            bars.forEach(b => {
+              const h = Math.floor(8 + Math.random() * 20);
+              b.style.height = `${h}px`;
+            });
+          }, 150);
+        }
+      } else {
+        if (waveInterval) {
+          clearInterval(waveInterval);
+          waveInterval = null;
+        }
+        bars.forEach((b, i) => {
+          const heights = [12, 20, 28, 16, 24, 16, 28, 20, 12];
+          b.style.height = `${heights[i % heights.length]}px`;
+        });
+      }
+    }
+
+    if (demoAudio) {
+      demoAudio.addEventListener('timeupdate', () => {
+        if (demoAudio.duration) {
+          const pct = (demoAudio.currentTime / demoAudio.duration) * 100;
+          document.getElementById('demo-progress').style.width = `${pct}%`;
+          document.getElementById('demo-time-elapsed').textContent = formatTime(demoAudio.currentTime);
+          document.getElementById('demo-time-total').textContent = formatTime(demoAudio.duration);
+        }
+      });
+      demoAudio.addEventListener('ended', () => {
+        switchDemoTrack(1);
+      });
+      demoAudio.addEventListener('play', () => {
+        const icon = document.getElementById('demo-play-icon');
+        if (icon) icon.setAttribute('data-lucide', 'pause');
+        lucide.createIcons();
+        updateWaveform(true);
+      });
+      demoAudio.addEventListener('pause', () => {
+        const icon = document.getElementById('demo-play-icon');
+        if (icon) icon.setAttribute('data-lucide', 'play');
+        lucide.createIcons();
+        updateWaveform(false);
+      });
+    }
+
+    async function playCurrentTrack() {
+      const t = tracks[idx];
+      document.getElementById('demo-title').textContent = t.title;
+      document.getElementById('demo-artist').textContent = t.artist;
+      document.getElementById('demo-cover').src = t.cover;
+
+      const streamUrl = await fetchFreshDemoStream(t);
+      demoAudio.src = streamUrl;
+      demoAudio.play().catch(e => console.warn('Demo autoplay:', e));
+    }
+
+    function safelyResetDemoAudio() {
+      if (demoAudio) {
+        demoAudio.pause();
+        demoAudio.oncanplay = null;
+        demoAudio.onerror = null;
+        demoAudio.removeAttribute('src');
+        try { demoAudio.load(); } catch (_) {}
+      }
+    }
+
+    function switchDemoTrack(dir) {
+      idx = (idx + dir + tracks.length) % tracks.length;
+      document.getElementById('demo-title').textContent = tracks[idx].title;
+      document.getElementById('demo-artist').textContent = tracks[idx].artist;
+      document.getElementById('demo-cover').src = tracks[idx].cover;
+
+      if (!demoAudio.paused) {
+        playCurrentTrack();
+      } else {
+        safelyResetDemoAudio();
+        document.getElementById('demo-progress').style.width = '0%';
+        document.getElementById('demo-time-elapsed').textContent = '0:00';
+      }
+    }
+
+    function toggleDemoPlayback() {
+      if (!demoAudio.src || demoAudio.paused) {
+        if (!demoAudio.src) {
+          playCurrentTrack();
+        } else {
+          demoAudio.play().catch(() => playCurrentTrack());
+        }
+      } else {
+        demoAudio.pause();
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && demoAudio && !demoAudio.paused) {
+        demoAudio.pause();
+      }
+    });
+
+    // Clock
+    const d = new Date();
+    const clock = document.getElementById('demo-clock');
+    if (clock) clock.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  </script>
+</body>
+</html>

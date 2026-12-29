@@ -1,0 +1,63 @@
+<resources>
+    <string name="app_name">Stave</string>
+
+    <!-- SettingsScreen -->
+    <string name="settings_back">Indietro</string>
+    <string name="settings_title">Impostazioni</string>
+    <string name="settings_profile">Profilo</string>
+    <string name="settings_edit_profile">Modifica Profilo</string>
+    <string name="settings_set_username">Imposta Nome Utente</string>
+    <string name="settings_plan_backup">%1$s • Backup Attivo</string>
+    <string name="settings_theme_header">Tema &amp; Aspetto Grafico</string>
+    <string name="settings_dark_mode_title">Modalità Scura (Stave Dark)</string>
+    <string name="settings_dark_mode_subtitle">Interfaccia scura ad alta leggibilità in bianco e nero</string>
+    <string name="settings_light_mode_title">Modalità Chiara (Stave Light)</string>
+    <string name="settings_light_mode_subtitle">Interfaccia chiara luminosa ed ad alto contrasto</string>
+    <string name="settings_backup_header">Backup e Salvataggio Persistente</string>
+    <string name="settings_backup_title">Backup locale</string>
+    <string name="settings_backup_subtitle">I dati restano protetti nello spazio privato dell’app. Per conservarli dopo una disinstallazione usa il backup Android del dispositivo.</string>
+    <string name="settings_backup_restore">Ripristina Dati da Backup</string>
+    <string name="settings_backup_restored">Dati ripristinati con successo dal backup!</string>
+    <string name="settings_backup_not_found">Nessun backup locale trovato.</string>
+    <string name="settings_audio_header">Qualità Audio &amp; Riproduzione</string>
+    <string name="settings_streaming_quality">Qualità Audio Streaming</string>
+    <string name="settings_streaming_quality_subtitle">Automatica · viene scelta la migliore qualità disponibile dalla sorgente</string>
+    <string name="settings_equalizer_title">Equalizzatore Audio &amp; Bass Boost</string>
+    <string name="settings_equalizer_active">Attivo · Preset %1$s</string>
+    <string name="settings_equalizer_inactive">Disattivato</string>
+    <string name="settings_crossfade_title">Dissolvenza Brani (Crossfade)</string>
+    <string name="settings_crossfade_subtitle">Prossimamente — transizione fluida tra le canzoni</string>
+    <string name="settings_normalize_title">Normalizza Volume</string>
+    <string name="settings_normalize_subtitle">Imposta lo stesso livello audio per tutti i brani</string>
+    <string name="settings_network_header">Download e Rete</string>
+    <string name="settings_wifi_title">Download Solo su Wi-Fi</string>
+    <string name="settings_wifi_subtitle">Risparmia i dati della tua rete mobile</string>
+    <string name="settings_datasaver_title">Risparmio Dati</string>
+    <string name="settings_datasaver_subtitle">Riduce il consumo dati quando sei in 4G/5G</string>
+    <string name="settings_clear_cache_title">Svuota Cache Locale</string>
+    <string name="settings_clear_cache_subtitle">Rimuove copertine e collegamenti temporanei, senza eliminare i download offline</string>
+    <string name="settings_cache_cleared">Cache svuotata con successo!</string>
+    <string name="settings_info_header">Informazioni App</string>
+    <string name="settings_diag_title">Condividi log diagnostico</string>
+    <string name="settings_diag_subtitle">Esporta blocchi, arresti anomali ed errori di riproduzione</string>
+    <string name="settings_diag_unavailable">Log diagnostico non disponibile</string>
+    <string name="settings_version_title">Stave Versione</string>
+
+    <!-- EditProfileDialog -->
+    <string name="edit_profile_title">Modifica Profilo Utente</string>
+    <string name="edit_profile_photo_desc">Foto Profilo</string>
+    <string name="edit_profile_gallery">Galleria</string>
+    <string name="edit_profile_upload">Carica Foto dal Dispositivo</string>
+    <string name="edit_profile_name_label">Nome Utente</string>
+    <string name="edit_profile_cancel">Annulla</string>
+    <string name="edit_profile_save">Salva</string>
+
+    <!-- App Shortcuts & Widget -->
+    <string name="shortcut_liked_short">Preferiti</string>
+    <string name="shortcut_liked_long">Brani Preferiti</string>
+    <string name="shortcut_search_short">Cerca</string>
+    <string name="shortcut_search_long">Cerca Musica</string>
+    <string name="widget_player_name">Lettore Stave</string>
+    <string name="widget_player_description">Controlla la musica di Stave dalla schermata home</string>
+    <string name="widget_no_track">Nessun brano in riproduzione</string>
+</resources>

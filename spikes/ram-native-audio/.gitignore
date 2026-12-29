@@ -1,0 +1,14 @@
+target/
+bench_data/
+tmp/
+results/
+ab_stretch/
+screenshots/
+*.log
+*.wav
+*.flac
+*.m4a
+*.mp3
+*.ogg
+*.opus
+*.webm

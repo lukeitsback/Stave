@@ -1,0 +1,39 @@
+[Unit]
+Description=Spotify Clone — Cloudflare Quick Tunnel (URL pubblico trycloudflare.com)
+Documentation=file:///opt/spotify-backend/DEPLOY_PI.md
+# Parte dopo il backend e dopo la rete
+After=network-online.target spotify-backend.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# cloudflared gira come root
+User=root
+
+# === QUICK TUNNEL ===
+# Genera un URL pubblico casuale del tipo https://<parole>.trycloudflare.com
+# che inoltra le richieste al backend locale sulla porta 8000.
+#
+# ⚠️ COMPROMESSO DEL QUICK TUNNEL (gratis, niente dominio):
+#   - L'URL CAMBIA a ogni riavvio del servizio o del Pi.
+#   - Quando cambia, devi aggiornare REMOTE_BACKEND_URL nell'app e ricompilare l'APK.
+#   - Cloudflare potrebbe interrompere sessioni quick tunnel molto lunghe.
+#
+# Per leggere l'URL attuale, guarda i log del tunnel (l'URL è stampato all'avvio):
+#   sudo journalctl -u cloudflared -f
+# Cerca una riga tipo:
+#   |  https://random-words-123.trycloudflare.com                   |
+ExecStart=/usr/local/bin/cloudflared tunnel --url http://localhost:8000
+
+# Riavvio automatico in caso di crash o caduta temporanea del tunnel.
+# NOTA: al riavvio viene generato un NUOVO URL (quick tunnel).
+Restart=always
+RestartSec=10
+
+# Log su journalctl
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cloudflared
+
+[Install]
+WantedBy=multi-user.target
