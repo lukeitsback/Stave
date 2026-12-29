@@ -1,6 +1,8 @@
+use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use stave_core::catalog::{clean_artist_name, normalize_artist_name};
@@ -8,9 +10,9 @@ use stave_core::{
     enrich_and_import_playlist, export_backup_to_zip, import_backup_from_path,
     scan_all_local_folders, scan_local_folder, Album, Artist, BackupImportMode,
     BackupImportSummary, CatalogClient, DailyMix, DesktopSettings, DiagnosticsBuffer,
-    DownloadedTrackEntry, LibrarySnapshot, LibraryStore, ListeningEventKind, ListeningStats,
-    LocalScanSummary, LrcLibClient, LyricsResult, PlaybackSession, Playlist, PlaylistImportSummary,
-    StreamResolver, Track,
+    DownloadedTrackEntry, GenreId, GenreOverview, LibrarySnapshot, LibraryStore,
+    ListeningEventKind, ListeningStats, LocalScanSummary, LrcLibClient, LyricsResult,
+    PlaybackSession, Playlist, PlaylistImportSummary, StreamResolver, Track,
 };
 use tauri::{State, WebviewWindow};
 
@@ -32,6 +34,10 @@ use crate::youtube_auth::{
 const MAX_PLAYLIST_IMPORT_BYTES: u64 = 10 * 1024 * 1024;
 const HOME_CHART_LIMIT: usize = 15;
 const HOME_RECENTLY_PLAYED_LIMIT: usize = 20;
+const GENRE_CACHE_TTL: Duration = Duration::from_secs(20 * 60);
+const CATALOG_PLAYLIST_CACHE_TTL: Duration = Duration::from_secs(20 * 60);
+const GENRE_KV_PREFIX: &str = "genre_cache_v1:";
+const CATALOG_PLAYLIST_KV_PREFIX: &str = "catalog_playlist_v1:";
 
 pub struct AppState {
     pub catalog: Arc<CatalogClient>,
@@ -52,6 +58,8 @@ pub struct AppState {
     pub ui_resume_state: std::sync::Mutex<crate::window_state::UiResumeState>,
     pub local_covers_dir: PathBuf,
     pub backup_media_dir: PathBuf,
+    pub genre_cache: Mutex<HashMap<String, (Instant, GenreOverview)>>,
+    pub playlist_cache: Mutex<HashMap<String, (Instant, Playlist)>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -118,6 +126,137 @@ pub async fn search_catalog(
         albums: albums_res.map_err(redacted_err)?,
         artists: artists_res.map_err(redacted_err)?,
     })
+}
+
+async fn fetch_genre_overview_inner(
+    state: &AppState,
+    genre_id: &str,
+    force_refresh: bool,
+) -> Result<GenreOverview, String> {
+    let parsed = GenreId::from_slug(genre_id)
+        .ok_or_else(|| "invalid genre_id".to_string())?;
+    let slug = parsed.as_slug();
+
+    if !force_refresh {
+        if let Ok(cache) = state.genre_cache.lock() {
+            if let Some((stored_at, cached)) = cache.get(slug) {
+                if stored_at.elapsed() < GENRE_CACHE_TTL {
+                    let mut hit = cached.clone();
+                    hit.from_cache = true;
+                    hit.is_stale_offline = false;
+                    return Ok(hit);
+                }
+            }
+        }
+    }
+
+    match state.catalog.get_genre_overview(parsed).await {
+        Ok(overview) => {
+            if let Ok(mut cache) = state.genre_cache.lock() {
+                cache.insert(slug.to_string(), (Instant::now(), overview.clone()));
+            }
+            if let Ok(json) = serde_json::to_string(&overview) {
+                let library = Arc::clone(&state.library);
+                let kv_key = format!("{GENRE_KV_PREFIX}{slug}");
+                let _ = tokio::task::spawn_blocking(move || {
+                    let _ = library.set_kv(&kv_key, &json);
+                })
+                .await;
+            }
+            Ok(overview)
+        }
+        Err(err) => {
+            let err_msg = redacted_err(&err);
+            let library = Arc::clone(&state.library);
+            let kv_key = format!("{GENRE_KV_PREFIX}{slug}");
+            let cached_json = tokio::task::spawn_blocking(move || library.get_kv(&kv_key))
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .flatten();
+            if let Some(raw) = cached_json {
+                if let Ok(mut snapshot) = serde_json::from_str::<GenreOverview>(&raw) {
+                    snapshot.from_cache = true;
+                    snapshot.is_stale_offline = true;
+                    snapshot.partial_error = Some(err_msg);
+                    return Ok(snapshot);
+                }
+            }
+            Err(err_msg)
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn get_genre_overview(
+    state: State<'_, AppState>,
+    genre_id: String,
+    force_refresh: Option<bool>,
+) -> Result<GenreOverview, String> {
+    fetch_genre_overview_inner(&state, &genre_id, force_refresh.unwrap_or(false)).await
+}
+
+async fn fetch_catalog_playlist_inner(
+    state: &AppState,
+    playlist_id: &str,
+    force_refresh: bool,
+) -> Result<Playlist, String> {
+    let clean_id = playlist_id.trim();
+    if clean_id.is_empty() {
+        return Err("invalid playlist_id".to_string());
+    }
+
+    if !force_refresh {
+        if let Ok(cache) = state.playlist_cache.lock() {
+            if let Some((stored_at, cached)) = cache.get(clean_id) {
+                if stored_at.elapsed() < CATALOG_PLAYLIST_CACHE_TTL {
+                    return Ok(cached.clone());
+                }
+            }
+        }
+    }
+
+    match state.catalog.get_playlist_details(clean_id).await {
+        Ok(playlist) => {
+            if let Ok(mut cache) = state.playlist_cache.lock() {
+                cache.insert(clean_id.to_string(), (Instant::now(), playlist.clone()));
+            }
+            if let Ok(json) = serde_json::to_string(&playlist) {
+                let library = Arc::clone(&state.library);
+                let kv_key = format!("{CATALOG_PLAYLIST_KV_PREFIX}{clean_id}");
+                let _ = tokio::task::spawn_blocking(move || {
+                    let _ = library.set_kv(&kv_key, &json);
+                })
+                .await;
+            }
+            Ok(playlist)
+        }
+        Err(err) => {
+            let err_msg = redacted_err(&err);
+            let library = Arc::clone(&state.library);
+            let kv_key = format!("{CATALOG_PLAYLIST_KV_PREFIX}{clean_id}");
+            let cached_json = tokio::task::spawn_blocking(move || library.get_kv(&kv_key))
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .flatten();
+            if let Some(raw) = cached_json {
+                if let Ok(snapshot) = serde_json::from_str::<Playlist>(&raw) {
+                    return Ok(snapshot);
+                }
+            }
+            Err(err_msg)
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn get_catalog_playlist(
+    state: State<'_, AppState>,
+    playlist_id: String,
+    force_refresh: Option<bool>,
+) -> Result<Playlist, String> {
+    fetch_catalog_playlist_inner(&state, &playlist_id, force_refresh.unwrap_or(false)).await
 }
 
 #[tauri::command]
@@ -1950,6 +2089,8 @@ mod tests {
             ui_resume_state: std::sync::Mutex::new(crate::window_state::UiResumeState::default()),
             local_covers_dir: tmp_dir.clone(),
             backup_media_dir: tmp_dir.clone(),
+            genre_cache: Mutex::new(HashMap::new()),
+            playlist_cache: Mutex::new(HashMap::new()),
         };
 
         let forbidden = [
@@ -2343,6 +2484,8 @@ mod tests {
             ui_resume_state: std::sync::Mutex::new(crate::window_state::UiResumeState::default()),
             local_covers_dir: tmp_dir.clone(),
             backup_media_dir: tmp_dir.clone(),
+            genre_cache: Mutex::new(HashMap::new()),
+            playlist_cache: Mutex::new(HashMap::new()),
         };
 
         // Subcase 1: explicit Deezer ID uses /artist/27 directly and logs redacted album error
@@ -2419,5 +2562,287 @@ mod tests {
             (Some(200), Some(42))
         );
         assert_eq!(sanitize_smtc_playback_timing(-5, 12.7), (None, Some(12)));
+    }
+
+    #[tokio::test]
+    async fn test_genre_overview_and_catalog_playlist_ttl_cache_and_offline_fallback() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let fail_all = Arc::new(AtomicBool::new(false));
+        let radio_hits = Arc::new(AtomicUsize::new(0));
+        let playlist_hits = Arc::new(AtomicUsize::new(0));
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let fail_srv = Arc::clone(&fail_all);
+        let radio_hits_srv = Arc::clone(&radio_hits);
+        let playlist_hits_srv = Arc::clone(&playlist_hits);
+
+        let server_task = tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let fail_conn = Arc::clone(&fail_srv);
+                let radio_conn = Arc::clone(&radio_hits_srv);
+                let pl_conn = Arc::clone(&playlist_hits_srv);
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 4096];
+                    let n = match stream.read(&mut buf).await {
+                        Ok(n) if n > 0 => n,
+                        _ => return,
+                    };
+                    let req = String::from_utf8_lossy(&buf[..n]);
+                    let path = req
+                        .lines()
+                        .next()
+                        .and_then(|l| l.split_whitespace().nth(1))
+                        .unwrap_or("/");
+
+                    let (status, body) = if fail_conn.load(Ordering::SeqCst) {
+                        ("503 Service Unavailable", r#"{"error":"offline"}"#.to_string())
+                    } else if path.starts_with("/radio/30991/tracks") {
+                        radio_conn.fetch_add(1, Ordering::SeqCst);
+                        let tracks: Vec<serde_json::Value> = (1..=20)
+                            .map(|i| {
+                                serde_json::json!({
+                                    "id": 2000 + i,
+                                    "title": format!("Track {i}"),
+                                    "duration": 180,
+                                    "artist": { "id": 100 + i, "name": format!("Artist {i}") },
+                                    "album": { "id": 300 + i, "title": format!("Album {i}"), "cover_xl": "https://cdn.example/c.jpg" }
+                                })
+                            })
+                            .collect();
+                        ("200 OK", serde_json::json!({ "data": tracks }).to_string())
+                    } else if path.starts_with("/chart/116/playlists") {
+                        (
+                            "200 OK",
+                            serde_json::json!({
+                                "data": [
+                                    { "id": 1724212365, "title": "'90s Rap", "nb_tracks": 50, "user": { "name": "Ayoub - Deezer Rap Editor" } }
+                                ]
+                            })
+                            .to_string(),
+                        )
+                    } else if path.starts_with("/playlist/1724212365") {
+                        pl_conn.fetch_add(1, Ordering::SeqCst);
+                        (
+                            "200 OK",
+                            serde_json::json!({
+                                "id": 1724212365,
+                                "title": "'90s Rap",
+                                "description": "Classic rap",
+                                "nb_tracks": 1,
+                                "tracks": {
+                                    "data": [
+                                        {
+                                            "id": 999,
+                                            "title": "Classic Track",
+                                            "duration": 210,
+                                            "artist": { "id": 50, "name": "Legend" },
+                                            "album": { "id": 60, "title": "LP", "cover_xl": "https://cdn.example/lp.jpg" }
+                                        }
+                                    ]
+                                }
+                            })
+                            .to_string(),
+                        )
+                    } else if path.starts_with("/user/")
+                        || path.starts_with("/editorial/")
+                        || path.starts_with("/chart/")
+                    {
+                        ("200 OK", r#"{"data":[]}"#.to_string())
+                    } else {
+                        ("404 Not Found", r#"{}"#.to_string())
+                    };
+
+                    let resp = format!(
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "stave_genre_cmd_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let library = Arc::new(LibraryStore::open(&tmp_dir.join("lib.sqlite3")).unwrap());
+        let diagnostics = Arc::new(DiagnosticsBuffer::new(32));
+        let catalog = Arc::new(
+            CatalogClient::new(
+                stave_core::CatalogConfig {
+                    deezer_base_url: format!("http://127.0.0.1:{port}"),
+                    itunes_base_url: format!("http://127.0.0.1:{port}"),
+                    allow_insecure_endpoints_for_tests: true,
+                    ..stave_core::CatalogConfig::default()
+                },
+                Arc::clone(&diagnostics),
+            )
+            .unwrap(),
+        );
+        let resolver = Arc::new(
+            StreamResolver::new(
+                stave_core::StreamConfig {
+                    player_url: format!("http://127.0.0.1:{port}/player"),
+                    search_url: format!("http://127.0.0.1:{port}/search"),
+                    visitor_data_url: format!("http://127.0.0.1:{port}/vd"),
+                    enable_public_fallbacks: false,
+                    allow_insecure_endpoints_for_tests: true,
+                    ..stave_core::StreamConfig::default()
+                },
+                Arc::clone(&diagnostics),
+            )
+            .unwrap(),
+        );
+        let lyrics = Arc::new(
+            LrcLibClient::new(
+                stave_core::LyricsConfig {
+                    base_url: format!("http://127.0.0.1:{port}"),
+                    allow_insecure_endpoints_for_tests: true,
+                    ..stave_core::LyricsConfig::default()
+                },
+                Arc::clone(&diagnostics),
+            )
+            .unwrap(),
+        );
+        let (_proxy_port, proxy, proxy_task) =
+            crate::proxy::start_loopback_proxy(Arc::clone(&library), tmp_dir.clone(), tmp_dir.clone())
+                .await
+                .unwrap();
+        let smtc = Arc::new(SmtcController::with_diagnostics(Arc::clone(&diagnostics)));
+        let tray = Arc::new(TrayController::new(true));
+        let party = Arc::new(PartyManager::new(
+            tokio::runtime::Handle::current(),
+            Arc::clone(&diagnostics),
+        ));
+        let downloads = Arc::new(
+            DownloadManager::new(
+                tmp_dir.join("downloads"),
+                Arc::clone(&resolver),
+                Arc::clone(&library),
+                Arc::clone(&diagnostics),
+            )
+            .unwrap(),
+        );
+        let discord_rpc = DiscordRpcController::new(false);
+        let playback =
+            PlaybackController::new(crate::playback::controller::PlaybackControllerDeps {
+                rt_handle: tokio::runtime::Handle::current(),
+                library: Arc::clone(&library),
+                catalog: Arc::clone(&catalog),
+                resolver: Arc::clone(&resolver),
+                proxy: Arc::clone(&proxy),
+                downloads: Arc::clone(&downloads),
+                diagnostics: Arc::clone(&diagnostics),
+                smtc: Arc::clone(&smtc),
+                tray: Arc::clone(&tray),
+                discord_rpc: Arc::clone(&discord_rpc),
+                party: Arc::clone(&party),
+                data_dir: tmp_dir.clone(),
+                allow_insecure_for_tests: true,
+                headless_audio_for_tests: true,
+            });
+        let state = AppState {
+            catalog,
+            resolver,
+            lyrics,
+            library,
+            diagnostics,
+            proxy,
+            smtc,
+            tray,
+            party,
+            downloads,
+            discord_rpc,
+            playback,
+            native_locale: Arc::new(NativeLocaleState::new("en")),
+            data_dir: tmp_dir.clone(),
+            gpu_compositing_disabled_this_session: false,
+            ui_resume_state: Mutex::new(crate::window_state::UiResumeState::default()),
+            local_covers_dir: tmp_dir.clone(),
+            backup_media_dir: tmp_dir.clone(),
+            genre_cache: Mutex::new(HashMap::new()),
+            playlist_cache: Mutex::new(HashMap::new()),
+        };
+
+        // Invalid slug rejected cleanly
+        assert_eq!(
+            fetch_genre_overview_inner(&state, "invalid_slug", false)
+                .await
+                .unwrap_err(),
+            "invalid genre_id"
+        );
+
+        // First call fetches live and populates RAM + kv_meta
+        let first = fetch_genre_overview_inner(&state, "hip_hop", false)
+            .await
+            .expect("first genre fetch");
+        assert!(!first.from_cache);
+        assert!(!first.is_stale_offline);
+        assert_eq!(first.tracks.len(), 20);
+        assert_eq!(radio_hits.load(Ordering::SeqCst), 1);
+
+        // Second call hits TTL RAM cache
+        let second = fetch_genre_overview_inner(&state, "hip_hop", false)
+            .await
+            .expect("cached genre fetch");
+        assert!(second.from_cache);
+        assert!(!second.is_stale_offline);
+        assert_eq!(radio_hits.load(Ordering::SeqCst), 1);
+
+        // force_refresh=true refetches live
+        let refreshed = fetch_genre_overview_inner(&state, "hip_hop", true)
+            .await
+            .expect("force refreshed genre fetch");
+        assert!(!refreshed.from_cache);
+        assert_eq!(radio_hits.load(Ordering::SeqCst), 2);
+
+        // Catalog playlist fetch + cache hit
+        let pl1 = fetch_catalog_playlist_inner(&state, "1724212365", false)
+            .await
+            .expect("first playlist fetch");
+        assert_eq!(pl1.title, "'90s Rap");
+        assert_eq!(pl1.tracks.len(), 1);
+        let hits_after_first = playlist_hits.load(Ordering::SeqCst);
+        let pl2 = fetch_catalog_playlist_inner(&state, "1724212365", false)
+            .await
+            .expect("cached playlist fetch");
+        assert_eq!(pl2.id, pl1.id);
+        assert_eq!(playlist_hits.load(Ordering::SeqCst), hits_after_first);
+
+        // Simulate offline outage: force_refresh falls back to kv_meta snapshot
+        fail_all.store(true, Ordering::SeqCst);
+        let offline = fetch_genre_overview_inner(&state, "hip_hop", true)
+            .await
+            .expect("offline genre snapshot fallback");
+        assert!(offline.from_cache);
+        assert!(offline.is_stale_offline);
+        assert!(offline.partial_error.is_some());
+        assert_eq!(offline.tracks.len(), 20);
+
+        let offline_pl = fetch_catalog_playlist_inner(&state, "1724212365", true)
+            .await
+            .expect("offline playlist snapshot fallback");
+        assert_eq!(offline_pl.title, "'90s Rap");
+        assert_eq!(offline_pl.tracks.len(), 1);
+
+        // Cold genre with no kv_meta snapshot returns Err when offline
+        assert!(
+            fetch_genre_overview_inner(&state, "jazz", false)
+                .await
+                .is_err()
+        );
+
+        proxy_task.abort();
+        server_task.abort();
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

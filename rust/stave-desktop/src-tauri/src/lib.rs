@@ -173,6 +173,8 @@ pub fn run() {
                 ui_resume_state: std::sync::Mutex::new(window_state::UiResumeState::default()),
                 local_covers_dir,
                 backup_media_dir,
+                genre_cache: std::sync::Mutex::new(std::collections::HashMap::new()),
+                playlist_cache: std::sync::Mutex::new(std::collections::HashMap::new()),
             };
             app.manage(app_state);
 
@@ -267,6 +269,8 @@ pub fn run() {
     #[cfg(any(debug_assertions, feature = "e2e"))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         commands::search_catalog,
+        commands::get_genre_overview,
+        commands::get_catalog_playlist,
         commands::get_album_tracks,
         commands::resolve_album_tracks,
         commands::get_artist_top_tracks,
@@ -374,6 +378,8 @@ pub fn run() {
     #[cfg(not(any(debug_assertions, feature = "e2e")))]
     let builder = builder.invoke_handler(tauri::generate_handler![
         commands::search_catalog,
+        commands::get_genre_overview,
+        commands::get_catalog_playlist,
         commands::get_album_tracks,
         commands::resolve_album_tracks,
         commands::get_artist_top_tracks,
