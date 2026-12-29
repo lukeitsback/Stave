@@ -19,7 +19,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use stave_core::{CatalogClient, DiagnosticsBuffer, LibraryStore, LrcLibClient, StreamResolver};
+use stave_core::{
+    CatalogClient, DiagnosticsBuffer, LibraryStore, LrcLibClient, PlaylistUrlClient, StreamResolver,
+};
 use tauri::Manager;
 
 use crate::commands::AppState;
@@ -80,6 +82,10 @@ pub fn run() {
             let catalog = Arc::new(
                 CatalogClient::with_defaults(Arc::clone(&diagnostics))
                     .map_err(|e| format!("failed to initialize catalog client: {e}"))?,
+            );
+            let playlist_url = Arc::new(
+                PlaylistUrlClient::with_defaults(Arc::clone(&diagnostics))
+                    .map_err(|e| format!("failed to initialize playlist url client: {e}"))?,
             );
             let resolver = Arc::new(
                 StreamResolver::with_defaults(Arc::clone(&diagnostics))
@@ -156,6 +162,7 @@ pub fn run() {
 
             let app_state = AppState {
                 catalog,
+                playlist_url,
                 resolver,
                 lyrics,
                 library,
@@ -299,6 +306,8 @@ pub fn run() {
         commands::pick_and_export_backup,
         commands::pick_and_import_backup,
         commands::pick_and_import_playlist_file,
+        commands::inspect_playlist_url,
+        commands::import_playlist_from_preview,
         commands::save_desktop_settings,
         commands::sync_native_locale,
         commands::playback_get_snapshot,
@@ -408,6 +417,8 @@ pub fn run() {
         commands::pick_and_export_backup,
         commands::pick_and_import_backup,
         commands::pick_and_import_playlist_file,
+        commands::inspect_playlist_url,
+        commands::import_playlist_from_preview,
         commands::save_desktop_settings,
         commands::sync_native_locale,
         commands::playback_get_snapshot,

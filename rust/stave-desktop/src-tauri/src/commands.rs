@@ -8,11 +8,12 @@ use serde::Serialize;
 use stave_core::catalog::{clean_artist_name, normalize_artist_name};
 use stave_core::{
     enrich_and_import_playlist, export_backup_to_zip, import_backup_from_path,
-    scan_all_local_folders, scan_local_folder, Album, Artist, BackupImportMode,
-    BackupImportSummary, CatalogClient, DailyMix, DesktopSettings, DiagnosticsBuffer,
-    DownloadedTrackEntry, GenreId, GenreOverview, LibrarySnapshot, LibraryStore,
+    import_playlist_from_url_preview, scan_all_local_folders, scan_local_folder, Album, Artist,
+    BackupImportMode, BackupImportSummary, CatalogClient, DailyMix, DesktopSettings,
+    DiagnosticsBuffer, DownloadedTrackEntry, GenreId, GenreOverview, LibrarySnapshot, LibraryStore,
     ListeningEventKind, ListeningStats, LocalScanSummary, LrcLibClient, LyricsResult,
-    PlaybackSession, Playlist, PlaylistImportSummary, StreamResolver, Track,
+    PlaybackSession, Playlist, PlaylistImportSummary, PlaylistUrlClient, PlaylistUrlPreview,
+    StreamResolver, Track,
 };
 use tauri::{State, WebviewWindow};
 
@@ -41,6 +42,7 @@ const CATALOG_PLAYLIST_KV_PREFIX: &str = "catalog_playlist_v1:";
 
 pub struct AppState {
     pub catalog: Arc<CatalogClient>,
+    pub playlist_url: Arc<PlaylistUrlClient>,
     pub resolver: Arc<StreamResolver>,
     pub lyrics: Arc<LrcLibClient>,
     pub library: Arc<LibraryStore>,
@@ -257,6 +259,47 @@ pub async fn get_catalog_playlist(
     force_refresh: Option<bool>,
 ) -> Result<Playlist, String> {
     fetch_catalog_playlist_inner(&state, &playlist_id, force_refresh.unwrap_or(false)).await
+}
+
+async fn inspect_playlist_url_inner(
+    state: &AppState,
+    url: &str,
+) -> Result<PlaylistUrlPreview, String> {
+    state
+        .playlist_url
+        .inspect_url(url)
+        .await
+        .map_err(redacted_err)
+}
+
+#[tauri::command]
+pub async fn inspect_playlist_url(
+    state: State<'_, AppState>,
+    url: String,
+) -> Result<PlaylistUrlPreview, String> {
+    inspect_playlist_url_inner(&state, &url).await
+}
+
+async fn import_playlist_from_preview_inner(
+    state: &AppState,
+    preview: &PlaylistUrlPreview,
+    custom_title: Option<&str>,
+) -> Result<PlaylistImportSummary, String> {
+    if preview.tracks.is_empty() {
+        return Err("playlist preview has no tracks".to_string());
+    }
+    import_playlist_from_url_preview(&state.library, &state.catalog, preview, custom_title)
+        .await
+        .map_err(redacted_err)
+}
+
+#[tauri::command]
+pub async fn import_playlist_from_preview(
+    state: State<'_, AppState>,
+    preview: PlaylistUrlPreview,
+    custom_title: Option<String>,
+) -> Result<PlaylistImportSummary, String> {
+    import_playlist_from_preview_inner(&state, &preview, custom_title.as_deref()).await
 }
 
 #[tauri::command]
@@ -2072,6 +2115,9 @@ mod tests {
             });
         let state = AppState {
             catalog,
+            playlist_url: Arc::new(
+                PlaylistUrlClient::with_defaults(Arc::clone(&diagnostics)).unwrap(),
+            ),
             resolver: Arc::clone(&resolver),
             lyrics,
             library: Arc::clone(&library),
@@ -2467,6 +2513,9 @@ mod tests {
             });
         let state = AppState {
             catalog,
+            playlist_url: Arc::new(
+                PlaylistUrlClient::with_defaults(Arc::clone(&diagnostics)).unwrap(),
+            ),
             resolver: Arc::clone(&resolver),
             lyrics,
             library: Arc::clone(&library),
@@ -2752,6 +2801,9 @@ mod tests {
             });
         let state = AppState {
             catalog,
+            playlist_url: Arc::new(
+                PlaylistUrlClient::with_defaults(Arc::clone(&diagnostics)).unwrap(),
+            ),
             resolver,
             lyrics,
             library,
@@ -2843,6 +2895,135 @@ mod tests {
 
         proxy_task.abort();
         server_task.abort();
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[tokio::test]
+    async fn test_inspect_and_import_playlist_url_commands_reject_invalid_host_and_persist_atomically()
+    {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "stave_url_cmd_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&tmp_dir).unwrap();
+        let library = Arc::new(LibraryStore::open(&tmp_dir.join("lib.sqlite3")).unwrap());
+        let diagnostics = Arc::new(DiagnosticsBuffer::new(32));
+        let catalog = Arc::new(CatalogClient::with_defaults(Arc::clone(&diagnostics)).unwrap());
+        let playlist_url =
+            Arc::new(PlaylistUrlClient::with_defaults(Arc::clone(&diagnostics)).unwrap());
+        let resolver = Arc::new(StreamResolver::with_defaults(Arc::clone(&diagnostics)).unwrap());
+        let lyrics = Arc::new(LrcLibClient::with_defaults(Arc::clone(&diagnostics)).unwrap());
+        let (_proxy_port, proxy, proxy_task) =
+            crate::proxy::start_loopback_proxy(Arc::clone(&library), tmp_dir.clone(), tmp_dir.clone())
+                .await
+                .unwrap();
+        let smtc = Arc::new(SmtcController::with_diagnostics(Arc::clone(&diagnostics)));
+        let tray = Arc::new(TrayController::new(true));
+        let party = Arc::new(PartyManager::new(
+            tokio::runtime::Handle::current(),
+            Arc::clone(&diagnostics),
+        ));
+        let downloads = Arc::new(
+            DownloadManager::new(
+                tmp_dir.join("downloads"),
+                Arc::clone(&resolver),
+                Arc::clone(&library),
+                Arc::clone(&diagnostics),
+            )
+            .unwrap(),
+        );
+        let discord_rpc = DiscordRpcController::new(false);
+        let playback =
+            PlaybackController::new(crate::playback::controller::PlaybackControllerDeps {
+                rt_handle: tokio::runtime::Handle::current(),
+                library: Arc::clone(&library),
+                catalog: Arc::clone(&catalog),
+                resolver: Arc::clone(&resolver),
+                proxy: Arc::clone(&proxy),
+                downloads: Arc::clone(&downloads),
+                diagnostics: Arc::clone(&diagnostics),
+                smtc: Arc::clone(&smtc),
+                tray: Arc::clone(&tray),
+                discord_rpc: Arc::clone(&discord_rpc),
+                party: Arc::clone(&party),
+                data_dir: tmp_dir.clone(),
+                allow_insecure_for_tests: true,
+                headless_audio_for_tests: true,
+            });
+        let state = AppState {
+            catalog,
+            playlist_url,
+            resolver,
+            lyrics,
+            library,
+            diagnostics,
+            proxy,
+            smtc,
+            tray,
+            party,
+            downloads,
+            discord_rpc,
+            playback,
+            native_locale: Arc::new(NativeLocaleState::new("en")),
+            data_dir: tmp_dir.clone(),
+            gpu_compositing_disabled_this_session: false,
+            ui_resume_state: Mutex::new(crate::window_state::UiResumeState::default()),
+            local_covers_dir: tmp_dir.clone(),
+            backup_media_dir: tmp_dir.clone(),
+            genre_cache: Mutex::new(HashMap::new()),
+            playlist_cache: Mutex::new(HashMap::new()),
+        };
+
+        // Host whitelist rejection
+        let err = inspect_playlist_url_inner(&state, "https://evil.example/playlist/123")
+            .await
+            .unwrap_err();
+        assert!(err.contains("unsupported platform host"), "got: {err}");
+
+        // Empty preview rejected
+        let empty = PlaylistUrlPreview::default();
+        assert!(
+            import_playlist_from_preview_inner(&state, &empty, None)
+                .await
+                .is_err()
+        );
+
+        // Direct Deezer track preview imports atomically without external HTTP
+        let preview = PlaylistUrlPreview {
+            platform: Some(stave_core::PlaylistUrlPlatform::Deezer),
+            source_url: "https://www.deezer.com/playlist/42".to_string(),
+            title: "Original".to_string(),
+            cover_url: "https://cdn.example/pl.jpg".to_string(),
+            track_count: 1,
+            tracks: vec![stave_core::PlaylistUrlTrack {
+                source_id: "dz_777".to_string(),
+                title: "Direct Track".to_string(),
+                artist: "Artist".to_string(),
+                album: "LP".to_string(),
+                duration_seconds: 195,
+                cover_url: "https://cdn.example/t.jpg".to_string(),
+                deezer_track_id: Some("dz_777".to_string()),
+                ..stave_core::PlaylistUrlTrack::default()
+            }],
+            ..PlaylistUrlPreview::default()
+        };
+        let summary = import_playlist_from_preview_inner(&state, &preview, Some("Renamed PL"))
+            .await
+            .expect("atomic import ok");
+        assert_eq!(summary.title, "Renamed PL");
+        assert_eq!(summary.matched_catalog, 1);
+        assert_eq!(summary.fallback_imported, 0);
+
+        let snap = state.library.snapshot().unwrap();
+        assert_eq!(snap.playlists.len(), 1);
+        assert_eq!(snap.playlists[0].title, "Renamed PL");
+        assert_eq!(snap.playlists[0].cover_url, "https://cdn.example/pl.jpg");
+
+        proxy_task.abort();
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }
