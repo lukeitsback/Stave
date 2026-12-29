@@ -70,6 +70,7 @@ pub fn run() {
             std::fs::create_dir_all(&local_covers_dir)?;
             std::fs::create_dir_all(&backup_media_dir)?;
             std::fs::create_dir_all(&downloads_dir)?;
+            updater::cleanup_partial_updates(&data_dir);
 
             let db_path = data_dir.join("stave_library.sqlite3");
             let library = Arc::new(
@@ -373,6 +374,7 @@ pub fn run() {
         commands::save_youtube_auth,
         commands::clear_youtube_auth,
         commands::check_desktop_update,
+        commands::download_and_install_desktop_update,
         commands::toggle_follow_artist,
         commands::get_gpu_compositing_setting,
         commands::set_gpu_compositing_setting,
@@ -484,6 +486,7 @@ pub fn run() {
         commands::save_youtube_auth,
         commands::clear_youtube_auth,
         commands::check_desktop_update,
+        commands::download_and_install_desktop_update,
         commands::toggle_follow_artist,
         commands::get_gpu_compositing_setting,
         commands::set_gpu_compositing_setting,

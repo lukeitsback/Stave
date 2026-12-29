@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -15,7 +16,7 @@ use stave_core::{
     PlaybackSession, Playlist, PlaylistImportSummary, PlaylistUrlClient, PlaylistUrlPreview,
     StreamResolver, Track,
 };
-use tauri::{State, WebviewWindow};
+use tauri::{Emitter, Manager, State, WebviewWindow};
 
 use crate::discord_rpc::{DiscordActivity, DiscordRpcController};
 use crate::downloads::DownloadManager;
@@ -26,7 +27,9 @@ use crate::playback::queue::SleepTimerMode;
 use crate::proxy::{sanitize_track_for_persistence, ProxyState};
 use crate::smtc::SmtcController;
 use crate::tray::TrayController;
-use crate::updater::{check_for_updates, DesktopUpdateInfo};
+use crate::updater::{
+    check_for_updates, download_and_verify_installer, DesktopUpdateInfo, DesktopUpdateProgress,
+};
 use crate::youtube_auth::{
     clear_from_keyring, save_to_keyring, status_from_resolver, validate_credentials,
     DesktopYouTubeAuthStatus,
@@ -1948,9 +1951,107 @@ pub async fn clear_youtube_auth(
     Ok(status_from_resolver(&state.resolver, "0".to_string()))
 }
 
+static UPDATE_INSTALL_IN_FLIGHT: AtomicBool = AtomicBool::new(false);
+
+struct UpdateInstallGuard;
+
+impl Drop for UpdateInstallGuard {
+    fn drop(&mut self) {
+        UPDATE_INSTALL_IN_FLIGHT.store(false, Ordering::SeqCst);
+    }
+}
+
 #[tauri::command]
 pub async fn check_desktop_update() -> DesktopUpdateInfo {
     check_for_updates(None).await
+}
+
+#[tauri::command]
+pub async fn download_and_install_desktop_update(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    if UPDATE_INSTALL_IN_FLIGHT
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return Err(encode_i18n_msg("rust.updater.alreadyInProgress", &[]));
+    }
+    let _guard = UpdateInstallGuard;
+
+    let info = check_for_updates(None).await;
+    if let Some(err) = info.error {
+        return Err(err);
+    }
+    if !info.update_available {
+        return Err(encode_i18n_msg("rust.updater.noUpdateAvailable", &[]));
+    }
+    let download_url = info
+        .download_url
+        .ok_or_else(|| encode_i18n_msg("rust.updater.noUpdateAvailable", &[]))?;
+    let asset_name = info
+        .asset_name
+        .ok_or_else(|| encode_i18n_msg("rust.updater.invalidManifest", &[]))?;
+    let expected_sha256 = info
+        .expected_sha256
+        .ok_or_else(|| encode_i18n_msg("rust.updater.missingChecksum", &[]))?;
+
+    let updates_dir = state.data_dir.join("updates");
+    let app_for_progress = app.clone();
+    let installer_path = download_and_verify_installer(
+        &download_url,
+        &asset_name,
+        &expected_sha256,
+        None,
+        &updates_dir,
+        move |progress| {
+            let _ = app_for_progress.emit("desktop-update-progress", &progress);
+        },
+    )
+    .await?;
+
+    let size = info.asset_size.unwrap_or(0);
+    let _ = app.emit(
+        "desktop-update-progress",
+        &DesktopUpdateProgress {
+            phase: "launching".to_string(),
+            downloaded_bytes: size,
+            total_bytes: info.asset_size,
+            percent: Some(100),
+        },
+    );
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new(&installer_path)
+            .spawn()
+            .map_err(|e| {
+                encode_i18n_msg(
+                    "rust.updater.launchFailed",
+                    &[("detail", e.to_string())],
+                )
+            })?;
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        return Err(encode_i18n_msg(
+            "rust.updater.launchFailed",
+            &[("detail", "unsupported platform".to_string())],
+        ));
+    }
+
+    let app_for_exit = app.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        if let Some(st) = app_for_exit.try_state::<AppState>() {
+            st.tray.mark_quitting();
+            st.playback.flush_on_shutdown();
+            st.smtc.shutdown();
+        }
+        app_for_exit.exit(0);
+    });
+
+    Ok(installer_path.to_string_lossy().to_string())
 }
 
 #[tauri::command]
