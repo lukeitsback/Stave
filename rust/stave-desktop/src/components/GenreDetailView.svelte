@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatDuration } from '../lib/audioMath';
-  import { t } from '../lib/i18n/index.svelte';
+  import { decodeRustMessage } from '../lib/i18n/decodeRustMessage';
+  import { fmtDateTime, t } from '../lib/i18n/index.svelte';
   import type {
     Album,
     CatalogPlaylistSummary,
@@ -73,16 +74,25 @@
   const playlists = $derived(overview?.playlists ?? []);
   const albums = $derived(overview?.albums ?? []);
 
+  const cachedAtLabel = $derived(
+    overview && overview.fetchedAtMs > 0 ? fmtDateTime(overview.fetchedAtMs) : '',
+  );
+
   const heroCovers = $derived.by(() => {
     const out: string[] = [];
     const seen = new Set<string>();
-    for (const track of tracks) {
-      const url = track.coverUrl?.trim();
-      if (!url || seen.has(url) || brokenImages[`hero::${genreId}::${url}`]) continue;
-      seen.add(url);
-      out.push(url);
-      if (out.length === 4) break;
-    }
+    const collect = (items: ReadonlyArray<{ coverUrl?: string }>) => {
+      for (const item of items) {
+        const url = item.coverUrl?.trim();
+        if (!url || seen.has(url) || brokenImages[`hero::${genreId}::${url}`]) continue;
+        seen.add(url);
+        out.push(url);
+        if (out.length === 4) return;
+      }
+    };
+    collect(tracks);
+    if (out.length < 4) collect(playlists);
+    if (out.length < 4) collect(albums);
     return out;
   });
 
@@ -139,11 +149,29 @@
   </header>
 
   <div class="genre-content">
+    {#if error && overview}
+      <div class="status-banner status-banner-error" role="alert">
+        <div class="status-banner-copy">
+          <p class="status-banner-title">{t('genre.refreshErrorTitle')}</p>
+          <p class="status-banner-sub">{error}</p>
+        </div>
+        <button type="button" class="topbar-btn" onclick={onRefresh} disabled={loading}>
+          {t('common.retry')}
+        </button>
+      </div>
+    {/if}
+
     {#if overview?.isStaleOffline}
       <div class="status-banner" role="status" aria-live="polite">
         <div class="status-banner-copy">
           <p class="status-banner-title">{t('genre.offlineCachedTitle')}</p>
-          <p class="status-banner-sub">{t('genre.offlineCachedSub')}</p>
+          <p class="status-banner-sub">
+            {t('genre.offlineCachedSub')}
+            {#if cachedAtLabel}
+              <span class="sep">·</span>
+              <span class="num">{t('genre.cachedAt', { time: cachedAtLabel })}</span>
+            {/if}
+          </p>
         </div>
         <button type="button" class="topbar-btn" onclick={onRefresh} disabled={loading}>
           {t('common.retry')}
@@ -151,7 +179,18 @@
       </div>
     {:else if overview?.partialError}
       <div class="status-banner" role="status" aria-live="polite">
-        <p class="status-banner-sub">{t('genre.partialNotice')}</p>
+        <div class="status-banner-copy">
+          <p class="status-banner-sub">
+            {t('genre.partialNotice')}
+            {#if overview.partialError.trim().length > 0}
+              <span class="sep">·</span>
+              <span>{decodeRustMessage(overview.partialError)}</span>
+            {/if}
+          </p>
+        </div>
+        <button type="button" class="topbar-btn" onclick={onRefresh} disabled={loading}>
+          {t('common.retry')}
+        </button>
       </div>
     {/if}
 
@@ -583,10 +622,19 @@
     color: var(--stave-text-hero);
   }
 
+  .status-banner-error {
+    border-color: var(--stave-destructive);
+  }
+
+  .status-banner-error .status-banner-title {
+    color: var(--stave-destructive);
+  }
+
   .status-banner-sub {
     margin: 0;
     font-size: 12px;
     color: var(--stave-text-secondary);
+    overflow-wrap: anywhere;
   }
 
   .hero-row {
@@ -1079,7 +1127,7 @@
 
   .skeleton-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
     gap: var(--stave-space-4);
   }
 

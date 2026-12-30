@@ -32,6 +32,7 @@ export const en = {
   'common.parsedItems': { one: '{count} parsed', other: '{count} parsed' },
   'common.catalogMatched': { one: '{count} matched', other: '{count} matched' },
   'common.fallbackItems': { one: '{count} fallback', other: '{count} fallback' },
+  'common.notImportedItems': { one: '{count} not imported', other: '{count} not imported' },
   'common.minutes': { one: '{count} minute', other: '{count} minutes' },
   'common.errorFallback': 'An unexpected error occurred.',
 
@@ -247,6 +248,16 @@ export const en = {
   'settings.updates.bannerText': 'Stave {latest} is available',
   'settings.updates.bannerOpenSettings': 'Details',
   'settings.updates.dismissBannerAria': 'Dismiss update notice',
+  'settings.updates.checkError': 'Unable to check for updates.',
+  'settings.updates.installError': 'Update installation failed.',
+  'settings.updates.bannerErrorText': 'Update failed: {error}',
+  'settings.updates.progressAria': 'Update progress',
+  'settings.updates.installerLaunched':
+    'Installer launched. Follow the setup wizard to complete the update.',
+  'settings.updates.installingShort': 'Installing...',
+  'settings.updates.manualDownloadHint':
+    'In-app installation is not available for this release. Download it from the GitHub Releases page.',
+  'settings.updates.openReleaseBtn': 'Open release',
   'settings.local.title': 'Local Music',
   'settings.local.onDevice': 'on device',
   'settings.local.scanning': 'Scanning...',
@@ -558,6 +569,8 @@ export const en = {
   'genre.emptySub': 'No tracks or playlists were found for this genre right now.',
   'genre.offlineCachedTitle': 'Offline mode: cached results',
   'genre.offlineCachedSub': 'Network unavailable. Retry to refresh the catalog.',
+  'genre.cachedAt': 'Updated {time}',
+  'genre.refreshErrorTitle': 'Refresh failed',
   'genre.partialNotice': 'Some sections are temporarily unavailable.',
   'genre.playlistsSection': 'Editorial playlists',
   'genre.tracksSection': 'Genre tracks',
@@ -673,6 +686,10 @@ export const en = {
   'urlImport.successTitle': 'Playlist "{title}" imported',
   'urlImport.successSummary':
     '{total} tracks · {matched} matched · {fallback} fallback',
+  'urlImport.successSummaryWithSkipped':
+    '{total} tracks · {matched} matched · {fallback} fallback · {skipped} not imported',
+  'urlImport.emptyPreview':
+    'No tracks found in this playlist. Make sure it is public and contains at least one track.',
   'urlImport.openPlaylist': 'Open in Library',
   'urlImport.errorAnalyze': 'Unable to analyze this link.',
   'urlImport.errorImport': 'Unable to import this playlist.',

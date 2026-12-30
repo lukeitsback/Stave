@@ -31,6 +31,7 @@ export const it = {
   'common.parsedItems': { one: '{count} letta', other: '{count} lette' },
   'common.catalogMatched': { one: '{count} catalogo', other: '{count} catalogo' },
   'common.fallbackItems': { one: '{count} fallback', other: '{count} fallback' },
+  'common.notImportedItems': { one: '{count} non importato', other: '{count} non importati' },
   'common.minutes': { one: '{count} minuto', other: '{count} minuti' },
   'common.errorFallback': 'Si è verificato un errore imprevisto.',
 
@@ -246,6 +247,16 @@ export const it = {
   'settings.updates.bannerText': 'Stave {latest} è disponibile',
   'settings.updates.bannerOpenSettings': 'Dettagli',
   'settings.updates.dismissBannerAria': 'Nascondi avviso aggiornamento',
+  'settings.updates.checkError': 'Impossibile controllare gli aggiornamenti.',
+  'settings.updates.installError': 'Aggiornamento non riuscito.',
+  'settings.updates.bannerErrorText': 'Aggiornamento non riuscito: {error}',
+  'settings.updates.progressAria': 'Avanzamento aggiornamento',
+  'settings.updates.installerLaunched':
+    "Installer avviato. Segui la procedura guidata per completare l'aggiornamento.",
+  'settings.updates.installingShort': 'Installazione...',
+  'settings.updates.manualDownloadHint':
+    'Installazione automatica non disponibile per questa release. Scaricala dalla pagina GitHub Releases.',
+  'settings.updates.openReleaseBtn': 'Apri release',
   'settings.local.title': 'Musica locale',
   'settings.local.onDevice': 'sul dispositivo',
   'settings.local.scanning': 'Scansione...',
@@ -557,6 +568,8 @@ export const it = {
   'genre.emptySub': 'Non sono stati trovati brani o playlist per questo genere al momento.',
   'genre.offlineCachedTitle': 'Modalità offline: risultati in cache',
   'genre.offlineCachedSub': 'Rete non disponibile. Riprova per aggiornare il catalogo.',
+  'genre.cachedAt': 'Aggiornato il {time}',
+  'genre.refreshErrorTitle': 'Aggiornamento non riuscito',
   'genre.partialNotice': 'Alcune sezioni non sono al momento disponibili.',
   'genre.playlistsSection': 'Playlist editoriali',
   'genre.tracksSection': 'Brani del genere',
@@ -674,6 +687,10 @@ export const it = {
   'urlImport.successTitle': 'Playlist "{title}" importata',
   'urlImport.successSummary':
     '{total} brani · {matched} catalogo · {fallback} fallback',
+  'urlImport.successSummaryWithSkipped':
+    '{total} brani · {matched} catalogo · {fallback} fallback · {skipped} non importati',
+  'urlImport.emptyPreview':
+    'Nessun brano trovato in questa playlist. Controlla che sia pubblica e contenga almeno un brano.',
   'urlImport.openPlaylist': 'Apri in Libreria',
   'urlImport.errorAnalyze': 'Impossibile analizzare questo link.',
   'urlImport.errorImport': 'Impossibile importare la playlist.',

@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { decodeRustMessage } from '../lib/i18n/decodeRustMessage';
   import { fmtDecimal, t, type LocalePreference } from '../lib/i18n/index.svelte';
   import {
     animateDialogClose,
     animateDialogOpen,
     cancelDialogAnimation,
+    prefersReducedMotion,
   } from '../lib/motion';
   import type { ThemePreference } from '../lib/theme';
   import type {
@@ -21,6 +23,7 @@
 
   interface Props {
     open: boolean;
+    initialSection?: 'updates' | null;
     theme: ThemePreference;
     language: LocalePreference;
     loudnessEnabled: boolean;
@@ -36,7 +39,9 @@
     updateChecking?: boolean;
     updateInstalling?: boolean;
     updateProgress?: DesktopUpdateProgress | null;
+    updateCheckError?: string | null;
     updateInstallError?: string | null;
+    updateInstallStatus?: string | null;
     localFolderCount: number;
     localTrackCount: number;
     localScanning: boolean;
@@ -82,6 +87,7 @@
 
   let {
     open,
+    initialSection = null,
     theme,
     language,
     loudnessEnabled,
@@ -97,7 +103,9 @@
     updateChecking = false,
     updateInstalling = false,
     updateProgress = null,
+    updateCheckError = null,
     updateInstallError = null,
+    updateInstallStatus = null,
     localFolderCount,
     localTrackCount,
     localScanning,
@@ -146,6 +154,7 @@
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let confirmDialogEl: HTMLDialogElement | undefined = $state();
+  let updatesSectionEl: HTMLElement | undefined = $state();
   let pointerDownOutside = false;
   let confirmPointerOutside = false;
   let confirmReplaceOpen = $state(false);
@@ -186,6 +195,60 @@
     { value: 'medium', label: t('settings.quality.medium') },
   ]);
 
+  const canInstallInApp = $derived(
+    Boolean(
+      updateInfo?.updateAvailable &&
+        updateInfo.downloadUrl &&
+        updateInfo.expectedSha256 &&
+        onInstallUpdate,
+    ),
+  );
+
+  const releaseLinkUrl = $derived.by(() => {
+    const raw =
+      updateInfo?.releaseUrl?.trim() || updateInfo?.downloadUrl?.trim() || '';
+    return /^https?:\/\//i.test(raw) ? raw : null;
+  });
+
+  const updateProgressPercent = $derived.by(() => {
+    if (!updateInstalling) return null;
+    if (
+      updateProgress?.phase === 'verifying' ||
+      updateProgress?.phase === 'launching'
+    ) {
+      return 100;
+    }
+    const pct = updateProgress?.percent;
+    return pct != null && Number.isFinite(pct)
+      ? Math.max(0, Math.min(100, Math.round(pct)))
+      : null;
+  });
+
+  const updateProgressText = $derived.by(() => {
+    if (!updateInstalling) return '';
+    if (updateProgress?.phase === 'verifying') {
+      return t('settings.updates.verifying');
+    }
+    if (updateProgress?.phase === 'launching') {
+      return t('settings.updates.launching');
+    }
+    if (updateProgressPercent != null) {
+      return t('settings.updates.downloadingPct', { pct: updateProgressPercent });
+    }
+    return t('settings.updates.downloading');
+  });
+
+  const updatePhaseAnnouncement = $derived.by(() => {
+    if (!updateInstalling) return '';
+    if (updateProgress?.phase === 'verifying') {
+      return t('settings.updates.verifying');
+    }
+    if (updateProgress?.phase === 'launching') {
+      return t('settings.updates.launching');
+    }
+    return t('settings.updates.downloading');
+  });
+
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
@@ -194,6 +257,15 @@
         el.showModal();
       }
       animateDialogOpen(el, 'modal');
+      if (initialSection === 'updates') {
+        void tick().then(() => {
+          updatesSectionEl?.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            block: 'start',
+          });
+          updatesSectionEl?.focus({ preventScroll: true });
+        });
+      }
     } else if (el.open) {
       cancelDialogAnimation(el);
       el.close();
@@ -593,7 +665,12 @@
     {/if}
 
     {#if onCheckUpdate}
-      <section class="settings-section">
+      <section
+        id="settings-updates-section"
+        bind:this={updatesSectionEl}
+        class="settings-section"
+        tabindex="-1"
+      >
         <div class="row-between">
           <div>
             <h3 class="section-title">{t('settings.updates.title')}</h3>
@@ -620,49 +697,70 @@
             >
               {updateChecking ? t('settings.updates.checking') : t('settings.updates.checkBtn')}
             </button>
-            {#if updateInfo?.updateAvailable && updateInfo.downloadUrl && updateInfo.expectedSha256 && onInstallUpdate}
+            {#if canInstallInApp && onInstallUpdate}
               <button
                 type="button"
                 class="primary-btn"
                 disabled={updateInstalling || updateChecking}
                 onclick={onInstallUpdate}
               >
-                {updateInstalling
-                  ? updateProgress?.phase === 'verifying'
-                    ? t('settings.updates.verifying')
-                    : updateProgress?.phase === 'launching'
-                      ? t('settings.updates.launching')
-                      : updateProgress?.percent != null
-                        ? t('settings.updates.downloadingPct', { pct: updateProgress.percent })
-                        : t('settings.updates.downloading')
-                  : t('settings.updates.installBtn')}
+                {updateInstalling ? t('settings.updates.installingShort') : t('settings.updates.installBtn')}
               </button>
+            {:else if updateInfo?.updateAvailable && releaseLinkUrl}
+              <a
+                href={releaseLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="primary-btn release-link"
+              >
+                {t('settings.updates.openReleaseBtn')}
+              </a>
             {/if}
           </div>
         </div>
+        {#if updateInfo?.updateAvailable && !canInstallInApp && releaseLinkUrl && !updateInstalling}
+          <p class="section-sub">{t('settings.updates.manualDownloadHint')}</p>
+        {/if}
         {#if updateInstalling}
-          <div class="update-progress-wrap" role="status" aria-live="polite">
-            <div class="update-progress-track">
+          <div class="update-progress-wrap">
+            <div
+              class="update-progress-track"
+              role="progressbar"
+              aria-label={t('settings.updates.progressAria')}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={updateProgressPercent ?? undefined}
+              aria-valuetext={updateProgressText}
+            >
               <div
                 class="update-progress-fill"
-                style:inline-size="{updateProgress?.phase === 'verifying' || updateProgress?.phase === 'launching' ? 100 : (updateProgress?.percent ?? 8)}%"
+                style:inline-size="{updateProgressPercent ?? 0}%"
               ></div>
             </div>
-            <p class="status-note num">
-              {#if updateProgress?.phase === 'verifying'}
-                {t('settings.updates.verifying')}
-              {:else if updateProgress?.phase === 'launching'}
-                {t('settings.updates.launching')}
-              {:else if updateProgress?.percent != null}
-                {t('settings.updates.downloadingPct', { pct: updateProgress.percent })}
-              {:else}
-                {t('settings.updates.downloading')}
-              {/if}
-            </p>
+            <p class="status-note num">{updateProgressText}</p>
+            <p class="visually-hidden" role="status" aria-live="polite">{updatePhaseAnnouncement}</p>
           </div>
         {/if}
+        {#if updateInstallStatus}
+          <p class="status-note" role="status" aria-live="polite">{updateInstallStatus}</p>
+        {/if}
+        {#if updateCheckError}
+          <p class="error-note" role="alert">{decodeRustMessage(updateCheckError)}</p>
+        {/if}
         {#if updateInstallError}
-          <p class="error-note" role="alert">{decodeRustMessage(updateInstallError)}</p>
+          <div class="update-error-row">
+            <p class="error-note" role="alert">{decodeRustMessage(updateInstallError)}</p>
+            {#if releaseLinkUrl}
+              <a
+                href={releaseLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="secondary-btn release-link"
+              >
+                {t('settings.updates.openReleaseBtn')}
+              </a>
+            {/if}
+          </div>
         {/if}
         {#if updateInfo?.updateAvailable && updateInfo.expectedSha256 && !updateInstalling}
           <p class="section-sub num">
@@ -829,6 +927,9 @@
           <span class="num">{t('common.parsedItems', { count: playlistImportSummary.totalParsed })}</span> ·
           <span class="num">{t('common.catalogMatched', { count: playlistImportSummary.matchedCatalog })}</span> ·
           <span class="num">{t('common.fallbackItems', { count: playlistImportSummary.fallbackImported })}</span>
+          {#if playlistImportSummary.totalParsed - (playlistImportSummary.matchedCatalog + playlistImportSummary.fallbackImported) > 0}
+            · <span class="num">{t('common.notImportedItems', { count: Math.max(0, playlistImportSummary.totalParsed - playlistImportSummary.matchedCatalog - playlistImportSummary.fallbackImported) })}</span>
+          {/if}
         </p>
       {/if}
     </section>
@@ -893,7 +994,9 @@
 <dialog
   bind:this={confirmDialogEl}
   class="stave-confirm-dialog"
+  role="alertdialog"
   aria-labelledby="replace-backup-title"
+  aria-describedby="replace-backup-copy"
   oncancel={handleConfirmCancel}
   onclose={() => {
     if (confirmDialogEl) cancelDialogAnimation(confirmDialogEl);
@@ -916,7 +1019,7 @@
         </svg>
       </button>
     </header>
-    <p class="confirm-copy">
+    <p id="replace-backup-copy" class="confirm-copy">
       {t('settings.backup.confirmCopy')}
     </p>
     <footer class="dialog-footer">
@@ -1248,6 +1351,33 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--stave-destructive);
+    overflow-wrap: anywhere;
+  }
+
+  .update-error-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--stave-space-2);
+    flex-wrap: wrap;
+  }
+
+  .release-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
   }
 
   .confirm-copy {

@@ -52,13 +52,17 @@
   let errorMsg = $state<string | null>(null);
   let brokenCover = $state(false);
 
-  const previewTracks = $derived.by(() => {
-    const p = preview;
-    return p ? p.tracks.slice(0, PREVIEW_SAMPLE_LIMIT) : [];
-  });
-  const hiddenTrackCount = $derived.by(() => {
-    const p = preview;
-    return p ? Math.max(0, p.trackCount - PREVIEW_SAMPLE_LIMIT) : 0;
+  const previewTotalTracks = $derived(preview ? preview.tracks.length : 0);
+  const previewTracks = $derived.by(() =>
+    preview ? preview.tracks.slice(0, PREVIEW_SAMPLE_LIMIT) : [],
+  );
+  const hiddenTrackCount = $derived(
+    Math.max(0, previewTotalTracks - previewTracks.length),
+  );
+  const notImportedCount = $derived.by(() => {
+    const s = summary;
+    if (!s) return 0;
+    return Math.max(0, s.totalParsed - (s.matchedCatalog + s.fallbackImported));
   });
 
   function platformLabel(platform: PlaylistUrlPlatform | null): string {
@@ -76,19 +80,20 @@
   }
 
   function truncationMessage(p: PlaylistUrlPreview): string {
+    const shown = p.tracks.length;
     if (p.truncationReason === 'spotify_embed_fallback') {
-      return t('urlImport.truncatedSpotifyEmbed', { shown: p.trackCount });
+      return t('urlImport.truncatedSpotifyEmbed', { shown });
     }
     if (p.truncationReason === 'apple_ssr_limit') {
-      return t('urlImport.truncatedAppleSsr', { shown: p.trackCount });
+      return t('urlImport.truncatedAppleSsr', { shown });
     }
-    if (p.totalAvailable && p.totalAvailable > p.trackCount) {
+    if (p.totalAvailable && p.totalAvailable > shown) {
       return t('urlImport.truncatedCap', {
-        shown: p.trackCount,
+        shown,
         total: p.totalAvailable,
       });
     }
-    return t('urlImport.truncatedCapUnknown', { shown: p.trackCount });
+    return t('urlImport.truncatedCapUnknown', { shown });
   }
 
   function resetState(): void {
@@ -103,6 +108,7 @@
   }
 
   function requestClose(): void {
+    if (busy) return;
     const el = dialogEl;
     if (!el || !el.open) {
       if (open) onClose();
@@ -140,6 +146,10 @@
   }
 
   function handlePointerDown(event: PointerEvent): void {
+    if (busy) {
+      pointerDownOutside = false;
+      return;
+    }
     const el = dialogEl;
     if (!el) return;
     if (event.target !== el) {
@@ -154,6 +164,10 @@
   }
 
   function handlePointerUp(event: PointerEvent): void {
+    if (busy) {
+      pointerDownOutside = false;
+      return;
+    }
     const el = dialogEl;
     if (!el) return;
     if (
@@ -173,7 +187,7 @@
 
   function handleDialogClose(): void {
     if (dialogEl) cancelDialogAnimation(dialogEl);
-    if (open) onClose();
+    if (!busy && open) onClose();
   }
 
   async function handlePaste(): Promise<void> {
@@ -207,7 +221,7 @@
   }
 
   async function handleConfirmImport(): Promise<void> {
-    if (!preview || busy) return;
+    if (!preview || preview.tracks.length === 0 || busy) return;
     busy = true;
     errorMsg = null;
     try {
@@ -223,6 +237,7 @@
   }
 
   function handleChangeLink(): void {
+    if (busy) return;
     errorMsg = null;
     step = 'input';
   }
@@ -335,7 +350,7 @@
             {#if preview.platform}
               <span class="platform-pill">{platformLabel(preview.platform)}</span>
             {/if}
-            <span class="count-badge num">{t('common.tracks', { count: preview.trackCount })}</span>
+            <span class="count-badge num">{t('common.tracks', { count: previewTotalTracks })}</span>
           </div>
           <label class="field-label" for="url-import-custom-title">{t('urlImport.customTitleLabel')}</label>
           <input
@@ -357,20 +372,24 @@
 
       <div class="preview-list-wrap">
         <p class="section-label">{t('urlImport.previewHeading')}</p>
-        <ul class="preview-list" aria-label={t('urlImport.previewHeading')}>
-          {#each previewTracks as track, index (track.sourceId || index)}
-            <li class="preview-row">
-              <span class="row-idx num">{index + 1}</span>
-              <span class="row-copy">
-                <span class="row-title">{track.title}</span>
-                <span class="row-artist">{track.artist}</span>
-              </span>
-              <span class="row-dur num">{formatDuration(track.durationSeconds)}</span>
-            </li>
-          {/each}
-        </ul>
-        {#if hiddenTrackCount > 0}
-          <p class="more-note num">{t('urlImport.previewMoreTracks', { count: hiddenTrackCount })}</p>
+        {#if previewTotalTracks === 0}
+          <p class="empty-preview-note" role="status">{t('urlImport.emptyPreview')}</p>
+        {:else}
+          <ul class="preview-list" aria-label={t('urlImport.previewHeading')}>
+            {#each previewTracks as track, index (track.sourceId || index)}
+              <li class="preview-row">
+                <span class="row-idx num">{index + 1}</span>
+                <span class="row-copy">
+                  <span class="row-title">{track.title}</span>
+                  <span class="row-artist">{track.artist}</span>
+                </span>
+                <span class="row-dur num">{formatDuration(track.durationSeconds)}</span>
+              </li>
+            {/each}
+          </ul>
+          {#if hiddenTrackCount > 0}
+            <p class="more-note num">{t('urlImport.previewMoreTracks', { count: hiddenTrackCount })}</p>
+          {/if}
         {/if}
       </div>
 
@@ -382,7 +401,9 @@
           type="button"
           class="primary-btn"
           onclick={() => void handleConfirmImport()}
-          disabled={busy || (customTitle.trim().length === 0 && preview.title.trim().length === 0)}
+          disabled={busy ||
+            previewTotalTracks === 0 ||
+            (customTitle.trim().length === 0 && preview.title.trim().length === 0)}
         >
           {busy ? t('urlImport.importing') : t('urlImport.importBtn')}
         </button>
@@ -391,11 +412,20 @@
       <div class="done-box" role="status" aria-live="polite">
         <p class="done-title">{t('urlImport.successTitle', { title: summary.title })}</p>
         <p class="done-sub num">
-          {t('urlImport.successSummary', {
-            total: summary.totalParsed,
-            matched: summary.matchedCatalog,
-            fallback: summary.fallbackImported,
-          })}
+          {#if notImportedCount > 0}
+            {t('urlImport.successSummaryWithSkipped', {
+              total: summary.totalParsed,
+              matched: summary.matchedCatalog,
+              fallback: summary.fallbackImported,
+              skipped: notImportedCount,
+            })}
+          {:else}
+            {t('urlImport.successSummary', {
+              total: summary.totalParsed,
+              matched: summary.matchedCatalog,
+              fallback: summary.fallbackImported,
+            })}
+          {/if}
         </p>
       </div>
       <div class="dialog-actions">
@@ -570,6 +600,17 @@
     color: var(--stave-destructive);
     font-size: 13px;
     font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .empty-preview-note {
+    margin: 0;
+    padding: var(--stave-space-4);
+    border: 0.5px solid var(--stave-hairline-strong);
+    border-radius: var(--stave-radius-hero);
+    background-color: var(--stave-surface-low);
+    color: var(--stave-text-secondary);
+    font-size: 13px;
   }
 
   .trunc-banner {

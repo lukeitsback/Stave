@@ -31,9 +31,11 @@
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
+  let listEl: HTMLDivElement | undefined = $state();
   let pointerDownOutside = false;
   let query = $state('');
   let selectedIndex = $state(0);
+  let suppressHover = false;
 
   function isPointInsideRect(rect: DOMRect, x: number, y: number): boolean {
     return (
@@ -112,18 +114,40 @@
   });
 
   $effect(() => {
+    void query;
+    selectedIndex = 0;
+    suppressHover = true;
+    if (listEl) listEl.scrollTop = 0;
+  });
+
+  $effect(() => {
     if (selectedIndex >= items.length) {
       selectedIndex = Math.max(0, items.length - 1);
     }
   });
 
+  function scrollActiveIntoView(): void {
+    void tick().then(() => {
+      const activeEl = listEl?.querySelector<HTMLElement>('[aria-selected="true"]');
+      activeEl?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   function handleKeyDown(event: KeyboardEvent): void {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      if (items.length > 0) selectedIndex = (selectedIndex + 1) % items.length;
+      if (items.length > 0) {
+        suppressHover = true;
+        selectedIndex = (selectedIndex + 1) % items.length;
+        scrollActiveIntoView();
+      }
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      if (items.length > 0) selectedIndex = (selectedIndex - 1 + items.length) % items.length;
+      if (items.length > 0) {
+        suppressHover = true;
+        selectedIndex = (selectedIndex - 1 + items.length) % items.length;
+        scrollActiveIntoView();
+      }
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const target = items[selectedIndex];
@@ -182,7 +206,12 @@
       <kbd class="kbd-hint">ESC</kbd>
     </div>
 
-    <div class="palette-list" role="listbox" aria-label={t('palette.resultsAria')}>
+    <div
+      bind:this={listEl}
+      class="palette-list"
+      role="listbox"
+      aria-label={t('palette.resultsAria')}
+    >
       {#if items.length === 0}
         <p class="palette-empty">{t('palette.empty')}</p>
       {:else}
@@ -192,7 +221,15 @@
             role="option"
             aria-selected={idx === selectedIndex}
             class={['palette-item', idx === selectedIndex && 'selected']}
-            onmouseenter={() => (selectedIndex = idx)}
+            onpointermove={() => {
+              if (suppressHover) {
+                suppressHover = false;
+                selectedIndex = idx;
+              }
+            }}
+            onmouseenter={() => {
+              if (!suppressHover) selectedIndex = idx;
+            }}
             onclick={() => {
               onSelect(item);
               requestClose();

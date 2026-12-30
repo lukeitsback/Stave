@@ -146,6 +146,7 @@
   let selectedPlaylistId: string | null = $state(null);
   let brokenImages: Record<string, boolean> = $state({});
   let actionError: string | null = $state(null);
+  let dialogError: string | null = $state(null);
   let busy = $state(false);
   let tabRefs: Partial<Record<LibraryTab, HTMLButtonElement>> = $state({});
   let tabsEl: HTMLDivElement | undefined = $state();
@@ -241,7 +242,9 @@
   let deleteOpen = $state(false);
   let deletePointerOutside = false;
 
-  const dialogAttrs = { closedby: 'any' } as Record<string, unknown>;
+  const dialogAttrs = $derived({
+    closedby: busy ? 'none' : 'any',
+  } as Record<string, unknown>);
 
   const filteredLikes = $derived.by(() => {
     const q = likesFilter.trim().toLowerCase();
@@ -371,6 +374,10 @@
     el: HTMLDialogElement | undefined,
     setFlag: (val: boolean) => void,
   ): void {
+    if (busy) {
+      setFlag(false);
+      return;
+    }
     if (!el || 'closedBy' in HTMLDialogElement.prototype) return;
     if (event.target !== el) {
       setFlag(false);
@@ -385,6 +392,10 @@
     flag: boolean,
     setFlag: (val: boolean) => void,
   ): void {
+    if (busy) {
+      setFlag(false);
+      return;
+    }
     if (!el || 'closedBy' in HTMLDialogElement.prototype) return;
     if (
       flag &&
@@ -399,7 +410,7 @@
   function openCreateDialog(): void {
     createTitle = '';
     createDesc = '';
-    actionError = null;
+    dialogError = null;
     createOpen = true;
   }
 
@@ -407,13 +418,13 @@
     if (!selectedPlaylist) return;
     renameTitle = selectedPlaylist.title;
     renameDesc = selectedPlaylist.description;
-    actionError = null;
+    dialogError = null;
     renameOpen = true;
   }
 
   function openDeleteDialog(): void {
     if (!selectedPlaylist) return;
-    actionError = null;
+    dialogError = null;
     deleteOpen = true;
   }
 
@@ -422,13 +433,13 @@
     const title = createTitle.trim();
     if (!title || busy) return;
     busy = true;
-    actionError = null;
+    dialogError = null;
     try {
       const created = await onCreatePlaylist(title, createDesc.trim());
       createOpen = false;
       selectedPlaylistId = created.id;
     } catch (err) {
-      actionError = err instanceof Error ? err.message : t('library.errorCreatePlaylist');
+      dialogError = err instanceof Error ? err.message : t('library.errorCreatePlaylist');
     } finally {
       busy = false;
     }
@@ -440,12 +451,12 @@
     const title = renameTitle.trim();
     if (!pl || !title || busy) return;
     busy = true;
-    actionError = null;
+    dialogError = null;
     try {
       await onRenamePlaylist(pl.id, title, renameDesc.trim());
       renameOpen = false;
     } catch (err) {
-      actionError = err instanceof Error ? err.message : t('library.errorRenamePlaylist');
+      dialogError = err instanceof Error ? err.message : t('library.errorRenamePlaylist');
     } finally {
       busy = false;
     }
@@ -455,13 +466,13 @@
     const pl = selectedPlaylist;
     if (!pl || busy) return;
     busy = true;
-    actionError = null;
+    dialogError = null;
     try {
       await onDeletePlaylist(pl.id);
       deleteOpen = false;
       selectedPlaylistId = null;
     } catch (err) {
-      actionError = err instanceof Error ? err.message : t('library.errorDeletePlaylist');
+      dialogError = err instanceof Error ? err.message : t('library.errorDeletePlaylist');
     } finally {
       busy = false;
     }
@@ -783,6 +794,10 @@
           <span class="num">{t('common.catalogMatched', { count: playlistImportSummary.matchedCatalog })}</span>
           <span class="sep">·</span>
           <span class="num">{t('common.fallbackItems', { count: playlistImportSummary.fallbackImported })}</span>
+          {#if playlistImportSummary.totalParsed - (playlistImportSummary.matchedCatalog + playlistImportSummary.fallbackImported) > 0}
+            <span class="sep">·</span>
+            <span class="num">{t('common.notImportedItems', { count: Math.max(0, playlistImportSummary.totalParsed - playlistImportSummary.matchedCatalog - playlistImportSummary.fallbackImported) })}</span>
+          {/if}
         </div>
       {/if}
 
@@ -1454,8 +1469,12 @@
   bind:this={createDialogEl}
   class="stave-dialog"
   aria-labelledby="create-pl-title"
+  oncancel={(e) => {
+    if (busy) e.preventDefault();
+  }}
   onclose={() => {
     if (createOpen) createOpen = false;
+    dialogError = null;
   }}
   onpointerdown={(e) => onDialogPointerDown(e, createDialogEl, (v) => (createPointerOutside = v))}
   onpointerup={(e) =>
@@ -1468,7 +1487,10 @@
       <button
         type="button"
         class="icon-btn"
-        onclick={() => createDialogEl?.close()}
+        disabled={busy}
+        onclick={() => {
+          if (!busy) createDialogEl?.close();
+        }}
         aria-label={t('library.createDialogCloseAria')}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -1476,6 +1498,9 @@
         </svg>
       </button>
     </header>
+    {#if dialogError}
+      <p class="error-banner" role="alert">{dialogError}</p>
+    {/if}
     <label class="field">
       <span class="field-label">{t('playlistPicker.fieldTitle')}</span>
       <input
@@ -1483,6 +1508,7 @@
         class="text-input"
         placeholder={t('library.createTitlePlaceholder')}
         bind:value={createTitle}
+        disabled={busy}
         required
         maxlength="100"
       />
@@ -1494,11 +1520,19 @@
         class="text-input"
         placeholder={t('playlistPicker.descPlaceholder')}
         bind:value={createDesc}
+        disabled={busy}
         maxlength="240"
       />
     </label>
     <footer class="dialog-footer">
-      <button type="button" class="secondary-btn" onclick={() => createDialogEl?.close()}>
+      <button
+        type="button"
+        class="secondary-btn"
+        disabled={busy}
+        onclick={() => {
+          if (!busy) createDialogEl?.close();
+        }}
+      >
         {t('common.cancel')}
       </button>
       <button type="submit" class="primary-btn" disabled={busy || !createTitle.trim()}>
@@ -1513,8 +1547,12 @@
   bind:this={renameDialogEl}
   class="stave-dialog"
   aria-labelledby="rename-pl-title"
+  oncancel={(e) => {
+    if (busy) e.preventDefault();
+  }}
   onclose={() => {
     if (renameOpen) renameOpen = false;
+    dialogError = null;
   }}
   onpointerdown={(e) => onDialogPointerDown(e, renameDialogEl, (v) => (renamePointerOutside = v))}
   onpointerup={(e) =>
@@ -1527,7 +1565,10 @@
       <button
         type="button"
         class="icon-btn"
-        onclick={() => renameDialogEl?.close()}
+        disabled={busy}
+        onclick={() => {
+          if (!busy) renameDialogEl?.close();
+        }}
         aria-label={t('library.renameDialogCloseAria')}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -1535,12 +1576,16 @@
         </svg>
       </button>
     </header>
+    {#if dialogError}
+      <p class="error-banner" role="alert">{dialogError}</p>
+    {/if}
     <label class="field">
       <span class="field-label">{t('playlistPicker.fieldTitle')}</span>
       <input
         type="text"
         class="text-input"
         bind:value={renameTitle}
+        disabled={busy}
         required
         maxlength="100"
       />
@@ -1551,11 +1596,19 @@
         type="text"
         class="text-input"
         bind:value={renameDesc}
+        disabled={busy}
         maxlength="240"
       />
     </label>
     <footer class="dialog-footer">
-      <button type="button" class="secondary-btn" onclick={() => renameDialogEl?.close()}>
+      <button
+        type="button"
+        class="secondary-btn"
+        disabled={busy}
+        onclick={() => {
+          if (!busy) renameDialogEl?.close();
+        }}
+      >
         {t('common.cancel')}
       </button>
       <button type="submit" class="primary-btn" disabled={busy || !renameTitle.trim()}>
@@ -1569,9 +1622,15 @@
 <dialog
   bind:this={deleteDialogEl}
   class="stave-dialog"
+  role="alertdialog"
   aria-labelledby="delete-pl-title"
+  aria-describedby="delete-pl-copy"
+  oncancel={(e) => {
+    if (busy) e.preventDefault();
+  }}
   onclose={() => {
     if (deleteOpen) deleteOpen = false;
+    dialogError = null;
   }}
   onpointerdown={(e) => onDialogPointerDown(e, deleteDialogEl, (v) => (deletePointerOutside = v))}
   onpointerup={(e) =>
@@ -1584,7 +1643,10 @@
       <button
         type="button"
         class="icon-btn"
-        onclick={() => deleteDialogEl?.close()}
+        disabled={busy}
+        onclick={() => {
+          if (!busy) deleteDialogEl?.close();
+        }}
         aria-label={t('library.deleteDialogCloseAria')}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -1592,11 +1654,21 @@
         </svg>
       </button>
     </header>
-    <p class="confirm-copy">
+    {#if dialogError}
+      <p class="error-banner" role="alert">{dialogError}</p>
+    {/if}
+    <p id="delete-pl-copy" class="confirm-copy">
       {t('library.deleteDialogCopy', { title: selectedPlaylist?.title ?? '' })}
     </p>
     <footer class="dialog-footer">
-      <button type="button" class="secondary-btn" onclick={() => deleteDialogEl?.close()}>
+      <button
+        type="button"
+        class="secondary-btn"
+        disabled={busy}
+        onclick={() => {
+          if (!busy) deleteDialogEl?.close();
+        }}
+      >
         {t('common.cancel')}
       </button>
       <button
@@ -1866,6 +1938,7 @@
     font-weight: 600;
     color: var(--stave-destructive);
     background-color: var(--stave-surface);
+    overflow-wrap: anywhere;
   }
 
   .summary-banner {

@@ -349,6 +349,7 @@
   let pickerTrack: Track | null = $state(null);
   let pickerOpen = $state(false);
   let urlImportOpen = $state(false);
+  let urlImportBusy = $state(false);
 
   // Search & drilldown state
   let query = $state('');
@@ -450,6 +451,7 @@
   // Modals & diagnostics state
   let eqOpen = $state(false);
   let settingsOpen = $state(false);
+  let settingsInitialSection = $state<'updates' | null>(null);
   let nowPlayingOpen = $state(false);
   let paletteOpen = $state(false);
   let shortcutsOpen = $state(false);
@@ -464,15 +466,43 @@
   let updateChecking = $state(false);
   let updateInstalling = $state(false);
   let updateProgress = $state<DesktopUpdateProgress | null>(null);
+  let updateCheckError = $state<string | null>(null);
   let updateInstallError = $state<string | null>(null);
+  let updateInstallStatus = $state<string | null>(null);
   let updateBannerDismissed = $state(false);
 
+  const canInstallUpdateInApp = $derived(
+    Boolean(
+      updateInfo?.updateAvailable &&
+        updateInfo.downloadUrl &&
+        updateInfo.expectedSha256,
+    ),
+  );
+
+  const updateReleaseLinkUrl = $derived.by(() => {
+    const raw =
+      updateInfo?.releaseUrl?.trim() || updateInfo?.downloadUrl?.trim() || '';
+    return /^https?:\/\//i.test(raw) ? raw : null;
+  });
+
+  const updatePhaseAnnouncement = $derived.by(() => {
+    if (!updateInstalling) return '';
+    if (updateProgress?.phase === 'verifying') {
+      return t('settings.updates.verifying');
+    }
+    if (updateProgress?.phase === 'launching') {
+      return t('settings.updates.launching');
+    }
+    return t('settings.updates.downloading');
+  });
+
   const showUpdateBanner = $derived.by(() => {
+    if (updateInstallError !== null) return true;
+    if (updateInstallStatus !== null && !updateBannerDismissed) return true;
     const info = updateInfo;
     return Boolean(
       info?.updateAvailable &&
-        info.downloadUrl &&
-        info.expectedSha256 &&
+        (canInstallUpdateInApp || updateReleaseLinkUrl !== null) &&
         !updateBannerDismissed,
     );
   });
@@ -487,15 +517,34 @@
   }
 
   function handleInstallUpdate(): void {
-    if (updateInstalling || !updateInfo?.updateAvailable) return;
+    if (updateInstalling || !canInstallUpdateInApp) return;
     updateInstalling = true;
     updateInstallError = null;
-    updateProgress = { phase: 'downloading', downloadedBytes: 0, totalBytes: updateInfo.assetSize ?? null, percent: 0 };
+    updateInstallStatus = null;
+    updateBannerDismissed = false;
+    updateProgress = {
+      phase: 'downloading',
+      downloadedBytes: 0,
+      totalBytes: updateInfo?.assetSize ?? null,
+      percent: null,
+    };
     void downloadAndInstallDesktopUpdate()
-      .catch((err) => {
-        updateInstallError = formatErrorMessage(err, t('settings.updates.title'));
+      .then((result) => {
         updateInstalling = false;
         updateProgress = null;
+        updateInstallStatus =
+          result && result.trim().length > 0
+            ? decodeRustMessage(result)
+            : t('settings.updates.installerLaunched');
+      })
+      .catch((err) => {
+        updateInstallError = formatErrorMessage(
+          err,
+          t('settings.updates.installError'),
+        );
+        updateInstalling = false;
+        updateProgress = null;
+        updateBannerDismissed = false;
       });
   }
   let recoveryStatus: string | null = $state(null);
@@ -1632,6 +1681,7 @@
   }
 
   function handleOpenSettings(): void {
+    settingsInitialSection = null;
     settingsOpen = true;
     void refreshDiagnostics().catch(() => {});
     void getYouTubeAuthStatus()
@@ -2272,59 +2322,174 @@
             </button>
           </div>
         {/if}
-        {#if showUpdateBanner && updateInfo}
+        {#if showUpdateBanner && (updateInfo || updateInstallError)}
           <div
-            class="update-banner"
-            role="status"
-            aria-live="polite"
+            class={['update-banner', updateInstallError !== null && 'update-banner-error']}
             transition:fly={{ y: -8, duration: prefersReducedMotion() ? 0 : 160 }}
           >
-            <span class="update-banner-text">
-              {#if updateInstalling}
-                {updateProgressLabel(updateProgress)}
-              {:else}
-                {t('settings.updates.bannerText', { latest: updateInfo.latestVersion ?? '' })}
-              {/if}
-            </span>
-            <div class="update-banner-actions">
-              <button
-                type="button"
-                class="update-banner-link"
-                onclick={() => (settingsOpen = true)}
-              >
-                {t('settings.updates.bannerOpenSettings')}
-              </button>
-              <button
-                type="button"
-                class="update-banner-cta"
-                disabled={updateInstalling}
-                onclick={handleInstallUpdate}
-              >
-                {updateInstalling ? updateProgressLabel(updateProgress) : t('settings.updates.installBtn')}
-              </button>
-              <button
-                type="button"
-                class="error-banner-close"
-                aria-label={t('settings.updates.dismissBannerAria')}
-                disabled={updateInstalling}
-                onclick={() => (updateBannerDismissed = true)}
-              >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
+            {#if updateInstallError}
+              <span class="update-banner-text" role="alert">
+                {t('settings.updates.bannerErrorText', { error: decodeRustMessage(updateInstallError) })}
+              </span>
+              <div class="update-banner-actions">
+                <button
+                  type="button"
+                  class="update-banner-link"
+                  onclick={() => {
+                    settingsInitialSection = 'updates';
+                    settingsOpen = true;
+                  }}
                 >
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
-              </button>
-            </div>
+                  {t('settings.updates.bannerOpenSettings')}
+                </button>
+                {#if canInstallUpdateInApp}
+                  <button
+                    type="button"
+                    class="update-banner-cta"
+                    onclick={handleInstallUpdate}
+                  >
+                    {t('common.retry')}
+                  </button>
+                {:else if updateReleaseLinkUrl}
+                  <a
+                    href={updateReleaseLinkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="update-banner-cta update-banner-cta-link"
+                  >
+                    {t('settings.updates.openReleaseBtn')}
+                  </a>
+                {/if}
+                <button
+                  type="button"
+                  class="error-banner-close"
+                  aria-label={t('settings.updates.dismissBannerAria')}
+                  onclick={() => {
+                    updateInstallError = null;
+                    updateBannerDismissed = true;
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
+                </button>
+              </div>
+            {:else if updateInstallStatus}
+              <span class="update-banner-text" role="status" aria-live="polite">
+                {updateInstallStatus}
+              </span>
+              <div class="update-banner-actions">
+                <button
+                  type="button"
+                  class="update-banner-link"
+                  onclick={() => {
+                    settingsInitialSection = 'updates';
+                    settingsOpen = true;
+                  }}
+                >
+                  {t('settings.updates.bannerOpenSettings')}
+                </button>
+                <button
+                  type="button"
+                  class="error-banner-close"
+                  aria-label={t('settings.updates.dismissBannerAria')}
+                  onclick={() => {
+                    updateInstallStatus = null;
+                    updateBannerDismissed = true;
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
+                </button>
+              </div>
+            {:else}
+              <span class="update-banner-text">
+                {#if updateInstalling}
+                  {updateProgressLabel(updateProgress)}
+                {:else}
+                  {t('settings.updates.bannerText', { latest: updateInfo?.latestVersion ?? '' })}
+                {/if}
+              </span>
+              {#if updateInstalling}
+                <span class="visually-hidden" role="status" aria-live="polite">{updatePhaseAnnouncement}</span>
+              {/if}
+              <div class="update-banner-actions">
+                <button
+                  type="button"
+                  class="update-banner-link"
+                  onclick={() => {
+                    settingsInitialSection = 'updates';
+                    settingsOpen = true;
+                  }}
+                >
+                  {t('settings.updates.bannerOpenSettings')}
+                </button>
+                {#if canInstallUpdateInApp}
+                  <button
+                    type="button"
+                    class="update-banner-cta"
+                    disabled={updateInstalling}
+                    onclick={handleInstallUpdate}
+                  >
+                    {updateInstalling ? t('settings.updates.installingShort') : t('settings.updates.installBtn')}
+                  </button>
+                {:else if updateReleaseLinkUrl}
+                  <a
+                    href={updateReleaseLinkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="update-banner-cta update-banner-cta-link"
+                  >
+                    {t('settings.updates.openReleaseBtn')}
+                  </a>
+                {/if}
+                <button
+                  type="button"
+                  class="error-banner-close"
+                  aria-label={t('settings.updates.dismissBannerAria')}
+                  disabled={updateInstalling}
+                  onclick={() => (updateBannerDismissed = true)}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </svg>
+                </button>
+              </div>
+            {/if}
           </div>
         {/if}
       </div>
@@ -2771,6 +2936,7 @@
 {#if settingsOpen}
   <SettingsModal
     open={settingsOpen}
+    initialSection={settingsInitialSection}
     {theme}
     {language}
     {loudnessEnabled}
@@ -2786,7 +2952,9 @@
     {updateChecking}
     {updateInstalling}
     {updateProgress}
+    {updateCheckError}
     {updateInstallError}
+    {updateInstallStatus}
     localFolderCount={localFolders.length}
     localTrackCount={localTracks.length}
     {localScanning}
@@ -2814,7 +2982,10 @@
     {recoveryTesting}
     canTestRecovery={activeTrackKey !== null}
     e2eEnabled={E2E_ENABLED}
-    onClose={() => (settingsOpen = false)}
+    onClose={() => {
+      settingsOpen = false;
+      settingsInitialSection = null;
+    }}
     onThemeChange={handleThemeChange}
     onLanguageChange={handleLanguageChange}
     onLoudnessChange={handleLoudnessChange}
@@ -2851,11 +3022,19 @@
     }}
     onCheckUpdate={() => {
       updateChecking = true;
+      updateCheckError = null;
       updateInstallError = null;
+      updateInstallStatus = null;
       void checkDesktopUpdate()
         .then((info) => {
           updateInfo = info;
           if (info.updateAvailable) updateBannerDismissed = false;
+        })
+        .catch((err) => {
+          updateCheckError = formatErrorMessage(
+            err,
+            t('settings.updates.checkError'),
+          );
         })
         .finally(() => {
           updateChecking = false;
@@ -2890,19 +3069,35 @@
 {#if urlImportOpen}
   <PlaylistUrlImportModal
     open={urlImportOpen}
-    onClose={() => (urlImportOpen = false)}
-    onInspectUrl={(url) => inspectPlaylistUrl(url)}
+    onClose={() => {
+      if (!urlImportBusy) urlImportOpen = false;
+    }}
+    onInspectUrl={async (url) => {
+      if (urlImportBusy) throw new Error(t('urlImport.errorAnalyze'));
+      urlImportBusy = true;
+      try {
+        return await inspectPlaylistUrl(url);
+      } finally {
+        urlImportBusy = false;
+      }
+    }}
     onImportPreview={async (preview, customTitle) => {
-      const res = await importPlaylistFromPreview(preview, customTitle);
-      await refreshLibrary();
-      showStatusToast(
-        t('toast.urlPlaylistImported', {
-          title: res.title,
-          matched: res.matchedCatalog,
-          fallback: res.fallbackImported,
-        }),
-      );
-      return res;
+      if (urlImportBusy) throw new Error(t('urlImport.errorImport'));
+      urlImportBusy = true;
+      try {
+        const res = await importPlaylistFromPreview(preview, customTitle);
+        await refreshLibrary();
+        showStatusToast(
+          t('toast.urlPlaylistImported', {
+            title: res.title,
+            matched: res.matchedCatalog,
+            fallback: res.fallbackImported,
+          }),
+        );
+        return res;
+      } finally {
+        urlImportBusy = false;
+      }
     }}
     onOpenPlaylists={() => handleNavigate('library', 'playlists')}
   />
@@ -3055,9 +3250,15 @@
     font-weight: 500;
   }
 
+  .update-banner-error {
+    border-block-end-color: var(--stave-destructive);
+    border-inline-start-color: var(--stave-destructive);
+  }
+
   .update-banner-text {
     min-inline-size: 0;
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
 
   .update-banner-actions {
@@ -3100,6 +3301,24 @@
   .update-banner-cta:disabled {
     opacity: 0.6;
     cursor: default;
+  }
+
+  .update-banner-cta-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
   }
 
   .status-toast-slot {
