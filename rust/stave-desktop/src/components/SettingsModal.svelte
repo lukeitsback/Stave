@@ -901,7 +901,7 @@
             >
               <div
                 class="update-progress-fill"
-                style:inline-size="{updateProgressPercent ?? 0}%"
+                style:transform="scaleX({Math.max(0, Math.min(100, updateProgressPercent ?? 0)) / 100})"
               ></div>
             </div>
             <p class="status-note num">{updateProgressText}</p>
@@ -1252,7 +1252,7 @@
     inline-size: min(660px, calc(100vw - 32px));
     max-block-size: calc(100dvh - 48px);
     padding: 0;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
@@ -1262,7 +1262,7 @@
   .stave-confirm-dialog {
     inline-size: min(440px, calc(100vw - 32px));
     padding: 0;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
@@ -1317,7 +1317,7 @@
     flex-direction: column;
     gap: var(--stave-space-3);
     padding-block-start: var(--stave-space-3);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .row-between {
@@ -1330,30 +1330,30 @@
 
   .section-title {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .row-label {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     color: var(--stave-text-primary);
   }
 
   .section-sub {
     margin: 4px 0 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
   .segmented {
     display: inline-grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     padding: 3px;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-low);
     align-self: flex-start;
@@ -1365,8 +1365,7 @@
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1379,11 +1378,11 @@
   .toggle-label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: 4px var(--stave-space-3);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-primary);
     cursor: pointer;
@@ -1400,7 +1399,7 @@
     flex-direction: column;
     gap: var(--stave-space-3);
     padding: var(--stave-space-3);
-    border: 1px solid var(--stave-hairline);
+    border: 0.5px solid var(--stave-hairline);
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface-low);
   }
@@ -1417,7 +1416,7 @@
   .mode-legend {
     padding: 0;
     margin-block-end: var(--stave-space-2);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 700;
     color: var(--stave-text-primary);
   }
@@ -1427,7 +1426,7 @@
     align-items: flex-start;
     gap: var(--stave-space-2);
     padding: var(--stave-space-2) var(--stave-space-3);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-thumb);
     background-color: var(--stave-surface);
     cursor: pointer;
@@ -1440,17 +1439,17 @@
   .mode-copy {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .mode-name {
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .mode-note {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -1469,8 +1468,7 @@
   .destructive-solid-btn {
     padding: 6px var(--stave-space-3);
     border-radius: var(--stave-radius-pill);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1516,7 +1514,7 @@
     border: 1px solid var(--stave-accent);
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .primary-btn:disabled {
@@ -1528,7 +1526,7 @@
 
   .status-note {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-primary);
   }
@@ -1536,7 +1534,7 @@
   .update-progress-wrap {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
   }
 
   .update-progress-track {
@@ -1548,10 +1546,16 @@
   }
 
   .update-progress-fill {
+    inline-size: 100%;
     block-size: 100%;
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
-    transition: inline-size 160ms ease-out;
+    transform-origin: left center;
+    transition: transform var(--stave-dur-fast) var(--stave-ease-out);
+  }
+
+  .update-progress-fill:dir(rtl) {
+    transform-origin: right center;
   }
 
   .update-notes {
@@ -1563,14 +1567,14 @@
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface-low);
     color: var(--stave-text-secondary);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     line-height: 1.5;
     white-space: pre-line;
   }
 
   .error-note {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-destructive);
     overflow-wrap: anywhere;
@@ -1604,7 +1608,7 @@
 
   .confirm-copy {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     line-height: 1.5;
     color: var(--stave-text-secondary);
   }
@@ -1618,19 +1622,19 @@
 
   .stat-card {
     padding: var(--stave-space-2) var(--stave-space-3);
-    border: 1px solid var(--stave-hairline);
+    border: 0.5px solid var(--stave-hairline);
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface-low);
   }
 
   .stat-card dt {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     color: var(--stave-text-tertiary);
   }
 
   .stat-card dd {
     margin: 2px 0 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
@@ -1644,7 +1648,7 @@
     justify-content: flex-end;
     gap: var(--stave-space-2);
     padding-block-start: var(--stave-space-2);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .filter-input {
@@ -1656,7 +1660,7 @@
     background-color: var(--stave-surface-low);
     color: var(--stave-text-hero);
     font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .filter-input::placeholder {
@@ -1670,24 +1674,35 @@
     gap: var(--stave-space-3);
     flex-wrap: wrap;
     padding-block-start: var(--stave-space-2);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .setting-copy {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     min-inline-size: 0;
   }
 
   .setting-label {
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     color: var(--stave-text-primary);
   }
 
   .setting-desc {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .update-progress-fill,
+    .primary-btn,
+    .secondary-btn,
+    .icon-btn,
+    .seg-btn {
+      transition: none;
+      animation: none;
+    }
   }
 </style>

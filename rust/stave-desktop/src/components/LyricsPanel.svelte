@@ -293,9 +293,9 @@
     display: inline-flex;
     align-items: center;
     padding: 2px var(--stave-space-2);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 500;
     color: var(--stave-text-secondary);
     white-space: nowrap;
@@ -303,7 +303,7 @@
 
   .lyrics-badge-lg {
     padding: var(--stave-space-1) var(--stave-space-3);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-primary);
   }
 
@@ -353,7 +353,7 @@
 
   .state-sub {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
@@ -379,12 +379,11 @@
   .resume-btn {
     pointer-events: auto;
     padding: 5px var(--stave-space-3);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-family: var(--stave-font-sans);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     cursor: pointer;
   }
@@ -412,6 +411,8 @@
     letter-spacing: -0.01em;
     text-align: start;
     cursor: pointer;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 38px;
     transition: opacity var(--stave-dur-fast) var(--stave-ease-out), color var(--stave-dur-fast) var(--stave-ease-out), background-color var(--stave-dur-micro) var(--stave-ease-out);
   }
 
@@ -468,12 +469,12 @@
 
   .lyric-ts {
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
     opacity: 0;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--stave-dur-micro) ease-out;
   }
 
   .lyric-line:hover .lyric-ts,
@@ -495,9 +496,11 @@
   .lyric-plain {
     margin: 0;
     padding: 3px var(--stave-space-3);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     line-height: 1.55;
     color: var(--stave-text-primary);
     white-space: pre-wrap;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 24px;
   }
 </style>

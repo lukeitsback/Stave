@@ -786,6 +786,9 @@
     --stave-disabled-fg: #A3A2A0;
     --stave-control-border: #737371;
     --stave-slider-track: #737371;
+    --stave-slider-track-elevated: #7C7C7A;
+    --stave-destructive: #FF6961;
+    --stave-on-destructive: #121414;
     --stave-hairline: rgba(255, 255, 255, 0.08);
     --stave-hairline-strong: rgba(255, 255, 255, 0.14);
     --stave-focus-ring: #FFFFFF;
@@ -860,7 +863,7 @@
   }
 
   .cinema-badge {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -900,9 +903,9 @@
     overflow: hidden;
     background: var(--stave-surface-elevated);
     border: 0.5px solid var(--stave-hairline-strong);
-    box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+    box-shadow: var(--stave-shadow-modal);
     transform: scale(1);
-    transition: transform 300ms var(--stave-ease-out);
+    transition: transform var(--stave-dur-slow) var(--stave-ease-out);
   }
 
   .artwork-frame.is-paused {
@@ -955,10 +958,10 @@
   .track-links {
     display: flex;
     justify-content: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     margin-block-start: 4px;
     color: var(--stave-text-secondary);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
   }
 
   .meta-link {
@@ -995,7 +998,7 @@
   .time-row {
     display: flex;
     justify-content: space-between;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
   }
@@ -1012,7 +1015,7 @@
     justify-content: center;
     inline-size: 40px;
     block-size: 40px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     border: 0;
     background: transparent;
     color: var(--stave-text-secondary);
@@ -1036,7 +1039,7 @@
     justify-content: center;
     inline-size: 56px;
     block-size: 56px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     border: 0;
     background: var(--stave-accent);
     color: var(--stave-on-accent);
@@ -1054,14 +1057,14 @@
     position: absolute;
     inset-block-start: -4px;
     inset-inline-end: -6px;
-    min-inline-size: 14px;
-    block-size: 14px;
-    border-radius: 999px;
+    min-inline-size: 15px;
+    block-size: 15px;
+    border-radius: var(--stave-radius-pill);
     background: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-size: 9px;
+    font-size: var(--stave-text-xs);
     font-weight: 800;
-    line-height: 14px;
+    line-height: 15px;
     text-align: center;
   }
 
@@ -1076,16 +1079,16 @@
   .icon-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     border: 0.5px solid var(--stave-hairline-strong);
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     background: var(--stave-surface-elevated);
     color: var(--stave-text-primary);
     padding: 6px 14px;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 140ms ease-out, color 140ms ease-out, opacity 140ms ease-out, transform 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out, color var(--stave-dur-fast) ease-out, opacity var(--stave-dur-fast) ease-out, transform var(--stave-dur-fast) ease-out;
   }
 
   .pill-btn:hover:not(:disabled),
@@ -1139,7 +1142,7 @@
   }
 
   .tuning-label {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1153,12 +1156,13 @@
   }
 
   .chip-btn {
+    min-block-size: 32px;
     border: 0.5px solid var(--stave-hairline-strong);
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     background: transparent;
     color: var(--stave-text-secondary);
-    padding: 4px 8px;
-    font-size: 11px;
+    padding: 4px 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -1172,7 +1176,7 @@
 
   .lyrics-status {
     color: var(--stave-text-secondary);
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
   }
 
   .lyrics-list {
@@ -1200,13 +1204,15 @@
     background: transparent;
     text-align: start;
     padding: 6px 8px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     font-size: 26px;
     font-weight: 700;
     line-height: 1.3;
     color: rgb(255 255 255 / 0.55);
     opacity: 0.72;
     cursor: pointer;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 44px;
     transition: color var(--stave-dur-fast) var(--stave-ease-out), opacity var(--stave-dur-fast) var(--stave-ease-out), background-color var(--stave-dur-micro) var(--stave-ease-out);
   }
 
@@ -1255,5 +1261,72 @@
 
   .lyric-line:hover {
     background: rgb(255 255 255 / 0.06);
+  }
+
+  @media (forced-colors: active) {
+    .cinema-dialog {
+      --stave-bg: Canvas;
+      --stave-surface-low: Canvas;
+      --stave-surface: Canvas;
+      --stave-surface-elevated: Canvas;
+      --stave-accent: Highlight;
+      --stave-on-accent: HighlightText;
+      --stave-text-hero: CanvasText;
+      --stave-text-primary: CanvasText;
+      --stave-text-secondary: CanvasText;
+      --stave-text-tertiary: GrayText;
+      --stave-disabled-bg: Canvas;
+      --stave-disabled-fg: GrayText;
+      --stave-control-border: ButtonText;
+      --stave-slider-track: ButtonText;
+      --stave-slider-track-elevated: ButtonText;
+      --stave-hairline: CanvasText;
+      --stave-hairline-strong: CanvasText;
+      --stave-focus-ring: Highlight;
+      --stave-destructive: LinkText;
+      --stave-on-destructive: Canvas;
+      border: 1px solid CanvasText;
+    }
+
+    .cinema-backdrop,
+    .cinema-scrim {
+      display: none;
+    }
+
+    .pill-btn,
+    .icon-btn,
+    .chip-btn,
+    .ctrl-btn,
+    .play-btn,
+    .tuning-strip,
+    .artwork-frame {
+      border: 1px solid ButtonText;
+    }
+
+    .pill-btn.active,
+    .chip-btn.active,
+    .play-btn,
+    .repeat-one-badge {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+
+    .tuning-label {
+      color: CanvasText;
+    }
+
+    .lyric-line,
+    .lyric-line.past,
+    .lyric-line.active {
+      color: CanvasText;
+      opacity: 1;
+    }
+
+    .lyric-line.active {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
   }
 </style>

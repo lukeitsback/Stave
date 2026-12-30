@@ -480,12 +480,12 @@
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
-    box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+    box-shadow: var(--stave-shadow-modal);
     overflow: hidden;
   }
 
   .stave-dialog::backdrop {
-    background-color: rgb(0 0 0 / 0.62);
+    background-color: var(--stave-scrim-strong);
   }
 
   .dialog-inner {
@@ -539,7 +539,7 @@
 
   .dialog-sub {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
@@ -566,7 +566,7 @@
   .platform-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
   }
 
   .platform-pill {
@@ -577,12 +577,12 @@
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-primary);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
   }
 
   .count-badge {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-secondary);
   }
@@ -594,7 +594,7 @@
   }
 
   .field-label {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-secondary);
   }
@@ -621,7 +621,7 @@
     background-color: var(--stave-surface-low);
     color: var(--stave-text-hero);
     font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 500;
   }
 
@@ -637,7 +637,7 @@
   .hint-note,
   .more-note {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -647,7 +647,7 @@
     border-radius: var(--stave-radius-card);
     border: 0.5px solid var(--stave-destructive);
     color: var(--stave-destructive);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 500;
     overflow-wrap: anywhere;
   }
@@ -659,7 +659,7 @@
     border-radius: var(--stave-radius-hero);
     background-color: var(--stave-surface-low);
     color: var(--stave-text-secondary);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .trunc-banner {
@@ -669,7 +669,7 @@
     border: 0.5px solid var(--stave-hairline-strong);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-primary);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 500;
   }
 
@@ -709,7 +709,7 @@
     min-inline-size: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
   }
 
   .preview-badges {
@@ -727,7 +727,7 @@
 
   .section-label {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -757,7 +757,7 @@
 
   .row-idx {
     inline-size: 20px;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-tertiary);
     text-align: end;
@@ -773,7 +773,7 @@
   }
 
   .row-title {
-    font-size: 13px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     color: var(--stave-text-hero);
     overflow: hidden;
@@ -782,7 +782,7 @@
   }
 
   .row-artist {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -790,7 +790,7 @@
   }
 
   .row-dur {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-tertiary);
     flex-shrink: 0;
   }
@@ -814,7 +814,7 @@
 
   .done-sub {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
@@ -833,8 +833,7 @@
     justify-content: center;
     padding: 8px var(--stave-space-4);
     border-radius: var(--stave-radius-pill);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;

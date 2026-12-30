@@ -3431,7 +3431,7 @@
       inset-inline-end: 0;
       z-index: 20;
       inline-size: min(320px, calc(100% - 24px));
-      box-shadow: -8px 0 28px rgb(0 0 0 / 0.35);
+      box-shadow: var(--stave-shadow-raised);
     }
   }
 
@@ -3473,7 +3473,7 @@
     color: var(--stave-text-hero);
     border-block-end: 0.5px solid var(--stave-hairline-strong);
     border-inline-start: 3px solid var(--stave-accent);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 500;
   }
 
@@ -3496,14 +3496,13 @@
   }
 
   .update-banner-link {
-    block-size: 28px;
+    block-size: 32px;
     padding: 0 var(--stave-space-3);
     border: 0.5px solid var(--stave-control-border);
     border-radius: var(--stave-radius-pill);
     background-color: transparent;
     color: var(--stave-text-primary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -3513,14 +3512,13 @@
   }
 
   .update-banner-cta {
-    block-size: 28px;
+    block-size: 32px;
     padding: 0 var(--stave-space-3);
     border: 0;
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -3559,11 +3557,11 @@
 
   .status-toast {
     padding: var(--stave-space-2) var(--stave-space-4);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     pointer-events: none;
   }
@@ -3593,8 +3591,8 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    inline-size: 28px;
-    block-size: 28px;
+    inline-size: 32px;
+    block-size: 32px;
     padding: 0;
     border: 1px solid var(--stave-control-border);
     border-radius: var(--stave-radius-thumb);

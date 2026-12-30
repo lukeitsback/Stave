@@ -200,14 +200,14 @@
 
   .hm-header h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .hm-sub {
     margin: 2px 0 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -221,7 +221,7 @@
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -241,14 +241,14 @@
 
   .hm-col-head {
     text-align: center;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
   }
 
   .hm-row-head {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     color: var(--stave-text-tertiary);
   }
@@ -295,7 +295,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     color: var(--stave-text-tertiary);
   }
 

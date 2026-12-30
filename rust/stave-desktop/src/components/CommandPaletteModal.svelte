@@ -300,7 +300,7 @@
   }
 
   .palette-dialog::backdrop {
-    background: rgb(0 0 0 / 0.68);
+    background: var(--stave-scrim-strong);
   }
 
   .palette-card {
@@ -308,7 +308,7 @@
     border: 0.5px solid var(--stave-hairline-strong);
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+    box-shadow: var(--stave-shadow-modal);
   }
 
   .palette-input-row {
@@ -335,7 +335,7 @@
   }
 
   .kbd-hint {
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     padding: 2px 6px;
     border-radius: 6px;
@@ -349,7 +349,7 @@
     padding: 6px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .palette-empty {
@@ -357,7 +357,7 @@
     padding: 20px;
     text-align: center;
     color: var(--stave-text-secondary);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .palette-item {
@@ -386,7 +386,7 @@
   }
 
   .palette-item-title {
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -394,7 +394,7 @@
   }
 
   .palette-item-sub {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -402,7 +402,7 @@
   }
 
   .palette-kind {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     color: var(--stave-text-tertiary);
     flex-shrink: 0;

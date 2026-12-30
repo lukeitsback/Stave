@@ -24,7 +24,7 @@
     display: inline-flex;
     align-items: flex-end;
     justify-content: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     inline-size: var(--eq-size);
     block-size: var(--eq-size);
     flex-shrink: 0;

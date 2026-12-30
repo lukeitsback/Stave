@@ -178,7 +178,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: var(--stave-space-4);
     border-radius: var(--stave-radius-hero);
     border: 0.5px solid var(--stave-hairline);
@@ -193,7 +193,7 @@
   }
 
   .kpi-label {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     color: var(--stave-text-tertiary);
@@ -208,7 +208,7 @@
   }
 
   .kpi-delta {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
   }
@@ -229,8 +229,8 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12px;
+    gap: var(--stave-space-1-5);
+    font-size: var(--stave-text-sm);
     font-variant-numeric: tabular-nums;
   }
 
@@ -258,8 +258,7 @@
     border: 0.5px solid var(--stave-control-border);
     background: transparent;
     color: var(--stave-text-tertiary);
-    font-family: var(--stave-font-sans);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     line-height: 1;
     cursor: pointer;
@@ -269,7 +268,7 @@
   .tip-btn-sm {
     inline-size: 16px;
     block-size: 16px;
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
   }
 
   .tip-btn:hover,
@@ -289,9 +288,9 @@
     border: 0.5px solid var(--stave-hairline-strong);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-primary);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     line-height: 1.4;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    box-shadow: var(--stave-shadow-raised);
   }
 
   .tip-popover-up {

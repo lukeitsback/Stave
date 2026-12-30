@@ -714,8 +714,9 @@
               <button
                 type="button"
                 class="track-play-trigger"
+                tabindex="-1"
+                aria-hidden="true"
                 onclick={() => onPlayTrack(track, filteredLikes)}
-                aria-label={t('queue.playTrackAria', { title: track.title, artist: track.artist })}
               >
                 <span class="track-index" aria-hidden="true">
                   {index + 1}
@@ -753,6 +754,7 @@
                 <button
                   type="button"
                   class="track-title-btn"
+                  aria-label={t('queue.playTrackAria', { title: track.title, artist: track.artist })}
                   onclick={() => onPlayTrack(track, filteredLikes)}
                 >
                   {track.title}
@@ -938,6 +940,9 @@
               {/each}
             </select>
           </div>
+          {#if playlistReorderDisabled}
+            <p class="reorder-hint" id="playlist-reorder-hint">{t('library.reorderDisabledTitle')}</p>
+          {/if}
           <ul class="track-list" aria-label={t('library.playlistTracksAria', { title: selectedPlaylist.title })}>
             {#each filteredPlaylistTracks as track, index (track.id)}
               <li
@@ -987,8 +992,9 @@
                 <button
                   type="button"
                   class="track-play-trigger"
+                  tabindex="-1"
+                  aria-hidden="true"
                   onclick={() => onPlayTrack(track, selectedPlaylist.tracks)}
-                  aria-label={t('queue.playTrackAria', { title: track.title, artist: track.artist })}
                 >
                   <span class="track-index" aria-hidden="true">
                     {index + 1}
@@ -1026,6 +1032,7 @@
                   <button
                     type="button"
                     class="track-title-btn"
+                    aria-label={t('queue.playTrackAria', { title: track.title, artist: track.artist })}
                     onclick={() => onPlayTrack(track, selectedPlaylist.tracks)}
                   >
                     {track.title}
@@ -1055,7 +1062,7 @@
                   <button
                     type="button"
                     class="icon-action"
-                    aria-label={t('trackMenu.playNext')}
+                    aria-label={t('trackMenu.playNextTrackAria', { title: track.title })}
                     title={t('trackMenu.playNext')}
                     onclick={() => onPlayNext(track)}
                   >
@@ -1067,7 +1074,7 @@
                   <button
                     type="button"
                     class="icon-action"
-                    aria-label={t('trackMenu.addToQueue')}
+                    aria-label={t('trackMenu.addToQueueTrackAria', { title: track.title })}
                     title={t('trackMenu.addToQueue')}
                     onclick={() => onAddToQueue(track)}
                   >
@@ -1081,7 +1088,8 @@
                     class="icon-action"
                     disabled={busy || playlistReorderDisabled || index === 0}
                     aria-label={t('queue.moveTrackUpAria', { title: track.title })}
-                    title={playlistReorderDisabled ? t('library.reorderDisabledTitle') : t('queue.moveUp')}
+                    aria-describedby={playlistReorderDisabled ? 'playlist-reorder-hint' : undefined}
+                    title={playlistReorderDisabled ? undefined : t('queue.moveUp')}
                     onclick={() => void handleMoveTrackById(selectedPlaylist, track.id, -1)}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1093,7 +1101,8 @@
                     class="icon-action"
                     disabled={busy || playlistReorderDisabled || index === selectedPlaylist.tracks.length - 1}
                     aria-label={t('queue.moveTrackDownAria', { title: track.title })}
-                    title={playlistReorderDisabled ? t('library.reorderDisabledTitle') : t('queue.moveDown')}
+                    aria-describedby={playlistReorderDisabled ? 'playlist-reorder-hint' : undefined}
+                    title={playlistReorderDisabled ? undefined : t('queue.moveDown')}
                     onclick={() => void handleMoveTrackById(selectedPlaylist, track.id, 1)}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1102,7 +1111,7 @@
                   </button>
                   <button
                     type="button"
-                    class={['icon-action', likedIds.has(track.id) && 'liked']}
+                    class={['icon-action', 'like-action', likedIds.has(track.id) && 'liked']}
                     aria-pressed={likedIds.has(track.id)}
                     aria-label={likedIds.has(track.id) ? t('trackMenu.unlikeTrackAria', { title: track.title }) : t('trackMenu.likeTrackAria', { title: track.title })}
                     title={likedIds.has(track.id) ? t('player.removeFromLiked') : t('player.addToLiked')}
@@ -1115,7 +1124,7 @@
                   {#if !track.id.startsWith('local_') && (onDownloadTrack || onRemoveDownload)}
                     <button
                       type="button"
-                      class={['icon-action', downloadedIds.has(track.id) && 'liked']}
+                      class={['icon-action', 'download-action', downloadedIds.has(track.id) && 'liked']}
                       disabled={downloadingIds.has(track.id)}
                       aria-label={downloadedIds.has(track.id) ? t('library.removeTrackDownloadAria', { title: track.title }) : t('trackMenu.downloadTrackAria', { title: track.title })}
                       title={downloadingIds.has(track.id) ? t('player.downloadingEllipsis') : downloadedIds.has(track.id) ? t('player.downloadedRemoveTitle') : t('trackMenu.downloadOffline')}
@@ -1370,12 +1379,13 @@
               <button
                 type="button"
                 class="track-play-trigger"
+                tabindex="-1"
+                aria-hidden="true"
                 onclick={() =>
                   onPlayTrack(
                     entry.track,
                     filteredDownloads.map((d) => d.track),
                   )}
-                aria-label={t('queue.playTrackAria', { title: entry.track.title, artist: entry.track.artist })}
               >
                 <span class="track-index" aria-hidden="true">{index + 1}</span>
                 <span class="track-thumb">
@@ -1411,6 +1421,7 @@
                 <button
                   type="button"
                   class="track-title-btn"
+                  aria-label={t('queue.playTrackAria', { title: entry.track.title, artist: entry.track.artist })}
                   onclick={() =>
                     onPlayTrack(
                       entry.track,
@@ -1724,7 +1735,7 @@
 
   .view-title {
     margin: 0;
-    font-size: 28px;
+    font-size: var(--stave-text-2xl);
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--stave-text-hero);
@@ -1756,20 +1767,19 @@
   }
 
   .tab-active-indicator.animate {
-    transition: transform 180ms var(--stave-ease-standard), opacity var(--stave-dur-fast) var(--stave-ease-out);
+    transition: transform var(--stave-dur-normal) var(--stave-ease-standard), opacity var(--stave-dur-fast) var(--stave-ease-out);
   }
 
   .tab-btn {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: 8px 2px 10px;
     border: 0;
     background-color: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     cursor: pointer;
     transition: color var(--stave-dur-micro) var(--stave-ease-out);
@@ -1828,7 +1838,7 @@
   }
 
   .tab-count {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -1868,7 +1878,7 @@
 
   .sub-heading {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
@@ -1887,8 +1897,8 @@
     background-color: var(--stave-surface);
     color: var(--stave-text-hero);
     font-family: var(--stave-font-sans);
-    font-size: 13px;
-    transition: border-color 140ms ease-out;
+    font-size: var(--stave-text-base);
+    transition: border-color var(--stave-dur-fast) ease-out;
   }
 
   .filter-input:hover {
@@ -1905,11 +1915,10 @@
   .destructive-solid-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: 7px var(--stave-space-4);
     border-radius: var(--stave-radius-pill);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1933,7 +1942,7 @@
     border: 0.5px solid var(--stave-hairline-strong);
     background: transparent;
     color: var(--stave-text-primary);
-    transition: background-color 140ms ease-out, border-color 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out, border-color var(--stave-dur-fast) ease-out;
   }
 
   .secondary-btn:hover:not(:disabled) {
@@ -1962,7 +1971,7 @@
     padding: var(--stave-space-2) var(--stave-space-3);
     border: 1px solid var(--stave-destructive);
     border-radius: var(--stave-radius-card);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-destructive);
     background-color: var(--stave-surface);
@@ -1973,12 +1982,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: var(--stave-space-2) var(--stave-space-3);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-primary);
   }
 
@@ -2006,7 +2015,7 @@
     overflow: hidden;
     background-color: var(--stave-surface-elevated);
     border: 0.5px solid var(--stave-hairline-strong);
-    box-shadow: 0 10px 26px rgb(0 0 0 / 0.25);
+    box-shadow: var(--stave-shadow-raised);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2037,13 +2046,13 @@
 
   .detail-desc {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
   .detail-count {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-tertiary);
   }
 
@@ -2057,15 +2066,16 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: 0;
     border: 0;
     background: transparent;
     color: var(--stave-text-primary);
-    font-family: var(--stave-font-sans);
     text-align: start;
     cursor: pointer;
     min-inline-size: 0;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 220px;
   }
 
   .pl-cover {
@@ -2075,7 +2085,7 @@
     overflow: hidden;
     background-color: var(--stave-surface-elevated);
     border: 0.5px solid var(--stave-hairline);
-    box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+    box-shadow: var(--stave-shadow-card);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2086,7 +2096,7 @@
     block-size: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 240ms ease-out;
+    transition: transform var(--stave-dur-slow) ease-out;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -2107,7 +2117,7 @@
 
   .pl-card-title {
     inline-size: 100%;
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 700;
     color: var(--stave-text-hero);
     overflow: hidden;
@@ -2117,7 +2127,7 @@
 
   .pl-card-meta {
     inline-size: 100%;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2139,7 +2149,7 @@
     align-items: center;
     gap: var(--stave-space-3);
     padding: 7px 10px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     border-block-end: 0.5px solid var(--stave-hairline);
     min-inline-size: 0;
     transition: background-color var(--stave-dur-micro) var(--stave-ease-out);
@@ -2183,8 +2193,7 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-primary);
-    font-family: var(--stave-font-sans);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     text-align: start;
     overflow: hidden;
@@ -2204,7 +2213,7 @@
     gap: 5px;
     max-inline-size: 100%;
     min-inline-size: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -2213,8 +2222,7 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     text-align: start;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2231,7 +2239,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
@@ -2263,10 +2271,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: rgb(0 0 0 / 0.52);
-    color: #ffffff;
+    background-color: var(--stave-scrim);
+    color: var(--stave-on-artwork);
     opacity: 0;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--stave-dur-micro) ease-out;
   }
 
   .track-row-wrap:hover .thumb-play-overlay,
@@ -2293,11 +2301,11 @@
     flex-direction: column;
     align-items: flex-start;
     min-inline-size: 0;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .track-title {
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     color: var(--stave-text-primary);
     overflow: hidden;
@@ -2311,7 +2319,7 @@
   }
 
   .track-meta {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2319,7 +2327,7 @@
   }
 
   .track-duration {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
@@ -2327,38 +2335,55 @@
     flex-shrink: 0;
   }
 
+  .reorder-hint {
+    margin: 0;
+    font-size: var(--stave-text-sm);
+    color: var(--stave-text-secondary);
+  }
+
   .track-actions {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     flex-shrink: 0;
-    opacity: 0;
-    transition: opacity 120ms ease-out;
-  }
-
-  .track-row-wrap:hover .track-actions,
-  .track-row-wrap:focus-within .track-actions {
     opacity: 1;
-  }
-
-  @media (hover: none) {
-    .track-actions {
-      opacity: 1;
-    }
   }
 
   .icon-action {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 28px;
-    block-size: 28px;
+    inline-size: 32px;
+    block-size: 32px;
     padding: 0;
     border: 0;
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
     cursor: pointer;
+    transition: opacity var(--stave-dur-micro) var(--stave-ease-out), background-color var(--stave-dur-micro) var(--stave-ease-out), color var(--stave-dur-micro) var(--stave-ease-out);
+  }
+
+  .icon-action:not(.like-action):not(.download-action) {
+    opacity: 0;
+  }
+
+  .icon-action.like-action,
+  .icon-action.download-action {
+    opacity: 0.45;
+  }
+
+  .icon-action.like-action.liked,
+  .icon-action.download-action.liked,
+  .track-row-wrap:hover .icon-action,
+  .track-row-wrap:focus-within .icon-action {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .icon-action {
+      opacity: 1;
+    }
   }
 
   .icon-action:hover:not(:disabled) {
@@ -2386,7 +2411,7 @@
     text-align: center;
     gap: var(--stave-space-2);
     padding: var(--stave-space-6);
-    border: 1px solid var(--stave-hairline);
+    border: 0.5px solid var(--stave-hairline);
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface-low);
   }
@@ -2401,7 +2426,7 @@
   .empty-sub {
     margin: 0;
     max-inline-size: 420px;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
@@ -2409,7 +2434,7 @@
   .stave-dialog {
     inline-size: min(440px, calc(100vw - 32px));
     padding: 0;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
@@ -2465,7 +2490,7 @@
   }
 
   .field-label {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-secondary);
   }
@@ -2479,12 +2504,12 @@
     background-color: var(--stave-surface-low);
     color: var(--stave-text-hero);
     font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .confirm-copy {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     line-height: 1.5;
     color: var(--stave-text-secondary);
   }
@@ -2494,7 +2519,7 @@
     justify-content: flex-end;
     gap: var(--stave-space-2);
     padding-block-start: var(--stave-space-2);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .num {
@@ -2502,7 +2527,7 @@
   }
 
   .artist-round-cover {
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
   }
 
   .sort-select {
@@ -2513,7 +2538,7 @@
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
     font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -2532,7 +2557,7 @@
     position: absolute;
     inset-inline: 8px;
     block-size: 2px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
     pointer-events: none;
     z-index: 2;

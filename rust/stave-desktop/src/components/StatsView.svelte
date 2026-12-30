@@ -229,7 +229,7 @@
 
   .stats-header h1 {
     margin: 4px 0 0;
-    font-size: 30px;
+    font-size: var(--stave-text-2xl);
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--stave-text-hero);
@@ -237,7 +237,7 @@
 
   .eyebrow {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     color: var(--stave-text-tertiary);
@@ -264,8 +264,7 @@
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
     transition: background-color var(--stave-dur-micro) var(--stave-ease-out),
@@ -283,8 +282,7 @@
     border: 0.5px solid var(--stave-hairline-strong);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
     transition: border-color var(--stave-dur-micro) var(--stave-ease-out);
@@ -309,7 +307,7 @@
     border: 1px solid var(--stave-destructive);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-primary);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .analytics-grid {

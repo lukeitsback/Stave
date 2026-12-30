@@ -523,8 +523,9 @@
                   <button
                     type="button"
                     class="chart-play-trigger"
+                    tabindex="-1"
+                    aria-hidden="true"
                     onclick={() => onPlayTrack(track, tracks)}
-                    aria-label={t('queue.playTrackAria', { title: track.title, artist: track.artist })}
                   >
                     <span class="track-thumb">
                       {#if track.coverUrl && !brokenImages[imgKey(key, track)]}
@@ -561,6 +562,7 @@
                     <button
                       type="button"
                       class="track-title-btn"
+                      aria-label={t('queue.playTrackAria', { title: track.title, artist: track.artist })}
                       onclick={() => onPlayTrack(track, tracks)}
                       title={track.title}
                     >
@@ -640,7 +642,7 @@
 
   .view-title {
     margin: 0;
-    font-size: 28px;
+    font-size: var(--stave-text-2xl);
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--stave-text-hero);
@@ -674,7 +676,7 @@
     font-family: var(--stave-font-sans);
     text-align: start;
     cursor: pointer;
-    transition: background-color 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out;
   }
 
   .local-banner:hover {
@@ -696,24 +698,24 @@
   .banner-text {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     flex: 1;
     min-inline-size: 0;
   }
 
   .banner-title {
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .banner-sub {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
   .banner-cta {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-primary);
     padding: 5px var(--stave-space-3);
@@ -735,14 +737,14 @@
 
   .alert-title {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .alert-sub {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -775,7 +777,6 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-hero);
-    font-family: var(--stave-font-sans);
     font-size: 19px;
     font-weight: 700;
     letter-spacing: -0.015em;
@@ -808,14 +809,13 @@
   .play-all-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: 6px var(--stave-space-3);
     border-radius: var(--stave-radius-pill);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 140ms ease-out, scale 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out, scale var(--stave-dur-fast) ease-out;
   }
 
   .refresh-btn {
@@ -861,11 +861,10 @@
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 140ms ease-out, color 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out, color var(--stave-dur-fast) ease-out;
   }
 
   .text-btn:hover {
@@ -909,15 +908,15 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 28px;
-    block-size: 28px;
+    inline-size: 32px;
+    block-size: 32px;
     padding: 0;
     border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface);
     color: var(--stave-text-secondary);
     cursor: pointer;
-    transition: background-color 140ms ease-out, color 140ms ease-out, scale 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out, color var(--stave-dur-fast) ease-out, scale var(--stave-dur-fast) ease-out;
   }
 
   .carousel-btn:hover {
@@ -952,6 +951,8 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 220px;
   }
 
   .media-art-wrap {
@@ -962,7 +963,7 @@
     overflow: hidden;
     background-color: var(--stave-surface-elevated);
     border: 0.5px solid var(--stave-hairline);
-    box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
+    box-shadow: var(--stave-shadow-card);
   }
 
   .media-art-btn {
@@ -981,7 +982,7 @@
     block-size: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 240ms ease-out;
+    transition: transform var(--stave-dur-slow) ease-out;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -1007,7 +1008,7 @@
     justify-content: center;
     background: rgb(0 0 0 / 0.36);
     opacity: 0;
-    transition: opacity 150ms ease-out;
+    transition: opacity var(--stave-dur-fast) ease-out;
   }
 
   .media-card:hover .card-scrim,
@@ -1031,8 +1032,8 @@
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
-    box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
-    transition: transform 150ms ease-out;
+    box-shadow: var(--stave-shadow-card);
+    transition: transform var(--stave-dur-fast) ease-out;
   }
 
   .card-menu-overlay {
@@ -1040,7 +1041,7 @@
     inset-block-start: 8px;
     inset-inline-end: 8px;
     opacity: 0;
-    transition: opacity 150ms ease-out;
+    transition: opacity var(--stave-dur-fast) ease-out;
   }
 
   .media-card:hover .card-menu-overlay,
@@ -1064,8 +1065,8 @@
     padding: 3px 8px;
     border-radius: var(--stave-radius-pill);
     background-color: color-mix(in srgb, #121414 90%, transparent);
-    color: #ffffff;
-    font-size: 11px;
+    color: var(--stave-on-artwork);
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     pointer-events: none;
   }
@@ -1080,7 +1081,7 @@
   .media-meta {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     margin-block-start: var(--stave-space-2);
     min-inline-size: 0;
   }
@@ -1091,7 +1092,7 @@
     background: transparent;
     color: var(--stave-text-primary);
     font-family: var(--stave-font-sans);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     text-align: start;
     overflow: hidden;
@@ -1156,10 +1157,10 @@
     align-items: center;
     gap: var(--stave-space-3);
     padding: 7px 10px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     border-block-end: 0.5px solid var(--stave-hairline);
     min-inline-size: 0;
-    transition: background-color 120ms ease-out;
+    transition: background-color var(--stave-dur-micro) ease-out;
     content-visibility: auto;
     contain-intrinsic-size: auto 56px;
   }
@@ -1222,10 +1223,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: rgb(0 0 0 / 0.52);
-    color: #ffffff;
+    background-color: var(--stave-scrim);
+    color: var(--stave-on-artwork);
     opacity: 0;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--stave-dur-micro) ease-out;
   }
 
   .track-row-wrap:hover .thumb-play-overlay,
@@ -1237,7 +1238,7 @@
   .track-index {
     inline-size: 20px;
     text-align: center;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
@@ -1280,7 +1281,7 @@
 
   .skeleton-track {
     block-size: 56px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     background-color: var(--stave-surface);
   }
 
@@ -1306,7 +1307,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .track-title-btn {
@@ -1315,8 +1316,7 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-primary);
-    font-family: var(--stave-font-sans);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     text-align: start;
     overflow: hidden;
@@ -1350,7 +1350,6 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
     font-size: 12.5px;
     text-align: start;
     overflow: hidden;
@@ -1370,7 +1369,7 @@
   }
 
   .track-duration {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
@@ -1390,7 +1389,7 @@
 
   .state-title {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
@@ -1398,7 +1397,7 @@
   .state-sub,
   .empty-note {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
@@ -1417,6 +1416,8 @@
     flex-direction: column;
     gap: var(--stave-space-2);
     min-inline-size: 0;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 230px;
   }
 
   .daily-mix-art-wrap {
@@ -1435,7 +1436,7 @@
     border-radius: var(--stave-radius-card);
     overflow: hidden;
     background-color: var(--stave-surface-elevated);
-    box-shadow: 0 6px 18px rgb(0 0 0 / 0.24);
+    box-shadow: var(--stave-shadow-card);
     cursor: pointer;
     text-align: start;
   }
@@ -1466,7 +1467,7 @@
     block-size: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 240ms ease-out;
+    transition: transform var(--stave-dur-slow) ease-out;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -1505,12 +1506,12 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     min-inline-size: 0;
   }
 
   .daily-mix-pill {
-    font-size: 9px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     color: rgb(255 255 255 / 0.82);
@@ -1541,7 +1542,7 @@
     border-radius: var(--stave-radius-pill);
     background-color: #fff;
     color: #121414;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+    box-shadow: var(--stave-shadow-card);
     cursor: pointer;
     opacity: 0;
     translate: 0 4px;
@@ -1569,7 +1570,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     min-inline-size: 0;
     padding-inline: 2px;
   }
@@ -1578,8 +1579,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    font-family: var(--stave-font-sans);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 700;
     line-height: 1.25;
     color: var(--stave-text-hero);
@@ -1597,7 +1597,7 @@
 
   .daily-mix-artists {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     line-height: 1.35;
     color: var(--stave-text-secondary);
     display: -webkit-box;
@@ -1608,7 +1608,7 @@
   }
 
   .daily-mix-count {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     color: var(--stave-text-tertiary);
   }
 </style>

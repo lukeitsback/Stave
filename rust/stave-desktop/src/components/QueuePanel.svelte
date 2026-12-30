@@ -433,7 +433,7 @@
   }
 
   .queue-badge {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
@@ -452,8 +452,7 @@
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -514,7 +513,7 @@
 
   .state-sub {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
@@ -533,7 +532,7 @@
 
   .section-label {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -541,19 +540,18 @@
   }
 
   .shuffle-hint {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 500;
     color: var(--stave-text-secondary);
   }
 
   .autoplay-pill {
     padding: 2px var(--stave-space-2);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
@@ -572,7 +570,7 @@
 
   .autoplay-loading {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     color: var(--stave-text-secondary);
   }
 
@@ -581,8 +579,7 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     text-align: start;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -612,7 +609,7 @@
     padding: var(--stave-space-3);
     border: 1px dashed var(--stave-hairline-strong);
     border-radius: var(--stave-radius-card);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
     text-align: center;
   }
@@ -630,9 +627,9 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     padding-inline-end: 4px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     border-block-end: 0.5px solid var(--stave-hairline);
     transition: background-color var(--stave-dur-micro) var(--stave-ease-out), opacity var(--stave-dur-micro) var(--stave-ease-out);
     content-visibility: auto;
@@ -657,7 +654,7 @@
     position: absolute;
     inset-inline: 6px;
     block-size: 2px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
     pointer-events: none;
     z-index: 2;
@@ -690,10 +687,9 @@
     gap: var(--stave-space-2);
     padding: 7px var(--stave-space-2);
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     background: transparent;
     color: var(--stave-text-primary);
-    font-family: var(--stave-font-sans);
     text-align: start;
     cursor: pointer;
   }
@@ -723,10 +719,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: rgb(0 0 0 / 0.52);
-    color: #ffffff;
+    background-color: var(--stave-scrim);
+    color: var(--stave-on-artwork);
     opacity: 0;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--stave-dur-micro) ease-out;
   }
 
   .queue-row-wrap:hover .thumb-play-overlay,
@@ -754,7 +750,7 @@
   }
 
   .track-title {
-    font-size: 13px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     color: var(--stave-text-primary);
     overflow: hidden;
@@ -768,7 +764,7 @@
   }
 
   .track-meta {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     color: var(--stave-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -776,7 +772,7 @@
   }
 
   .track-duration {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
     flex-shrink: 0;
@@ -788,7 +784,7 @@
     gap: 1px;
     flex-shrink: 0;
     opacity: 0;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--stave-dur-micro) ease-out;
   }
 
   .queue-row-wrap:hover .row-actions,
@@ -806,15 +802,15 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 28px;
-    block-size: 28px;
+    inline-size: 32px;
+    block-size: 32px;
     padding: 0;
     border: 0;
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
     cursor: pointer;
-    transition: background-color 120ms ease-out, color 120ms ease-out;
+    transition: background-color var(--stave-dur-micro) ease-out, color var(--stave-dur-micro) ease-out;
   }
 
   .row-icon-btn:hover:not(:disabled) {

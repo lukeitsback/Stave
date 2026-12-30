@@ -627,7 +627,7 @@
     border-radius: var(--stave-radius-floating);
     background-color: var(--stave-surface);
     border: 0.5px solid var(--stave-hairline-strong);
-    box-shadow: 0 8px 28px rgb(0 0 0 / 0.24);
+    box-shadow: var(--stave-shadow-raised);
     flex-shrink: 0;
   }
 
@@ -680,7 +680,7 @@
   .track-meta-inner {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     min-inline-size: 0;
     animation: meta-slide-in var(--stave-dur-fast) var(--stave-ease-out) both;
   }
@@ -740,7 +740,6 @@
     gap: 4px;
     cursor: pointer;
     background: var(--stave-surface-elevated);
-    font-family: var(--stave-font-sans);
     font-variant-numeric: tabular-nums;
   }
 
@@ -766,18 +765,18 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .track-title-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     min-inline-size: 0;
   }
 
   .track-title {
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 700;
     color: var(--stave-text-hero);
     overflow: hidden;
@@ -787,9 +786,9 @@
 
   .source-pill {
     padding: 1px 6px;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     color: var(--stave-text-secondary);
     white-space: nowrap;
@@ -799,7 +798,7 @@
   .track-quick-actions {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     flex-shrink: 0;
   }
 
@@ -824,22 +823,22 @@
 
   .repeat-one-badge {
     position: absolute;
-    inset-block-start: -1px;
-    inset-inline-end: -1px;
-    min-inline-size: 13px;
-    block-size: 13px;
+    inset-block-start: -2px;
+    inset-inline-end: -2px;
+    min-inline-size: 15px;
+    block-size: 15px;
     padding-inline: 2px;
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-size: 9px;
+    font-size: var(--stave-text-xs);
     font-weight: 800;
-    line-height: 13px;
+    line-height: 15px;
     text-align: center;
   }
 
   .track-artist {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -859,8 +858,7 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     text-align: start;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -890,8 +888,7 @@
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-destructive);
-    font-family: var(--stave-font-sans);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     cursor: pointer;
   }
@@ -900,7 +897,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     min-inline-size: 0;
   }
 
@@ -926,8 +923,8 @@
   }
 
   .ctrl-btn-sm {
-    inline-size: 28px;
-    block-size: 28px;
+    inline-size: 32px;
+    block-size: 32px;
   }
 
   .ctrl-btn:hover:not(:disabled) {
@@ -953,14 +950,14 @@
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
     cursor: pointer;
-    transition: transform 160ms var(--stave-ease-spring), opacity var(--stave-dur-micro) var(--stave-ease-out);
+    transition: transform var(--stave-dur-fast) var(--stave-ease-spring), opacity var(--stave-dur-micro) var(--stave-ease-out);
   }
 
   .morph-icon {
     position: absolute;
     opacity: 0;
     transform: scale(0.65) rotate(-18deg);
-    transition: opacity var(--stave-dur-fast) var(--stave-ease-out), transform 180ms var(--stave-ease-spring);
+    transition: opacity var(--stave-dur-fast) var(--stave-ease-out), transform var(--stave-dur-normal) var(--stave-ease-spring);
   }
 
   .morph-pause {
@@ -1013,7 +1010,7 @@
   }
 
   .time-label {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
@@ -1037,9 +1034,9 @@
     display: inline-flex;
     align-items: center;
     padding: 2px var(--stave-space-2);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-primary);
@@ -1053,7 +1050,7 @@
   .volume-control {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     inline-size: 104px;
   }
 
@@ -1151,12 +1148,20 @@
 
     .ctrl-btn,
     .action-btn {
+      position: relative;
       inline-size: 28px;
       block-size: 28px;
     }
 
+    .ctrl-btn::after,
+    .action-btn::after {
+      content: '';
+      position: absolute;
+      inset: -2px;
+    }
+
     .transport-buttons {
-      gap: 2px;
+      gap: var(--stave-space-0-5);
     }
 
     .volume-slider {
@@ -1173,13 +1178,13 @@
     }
 
     .utilities {
-      gap: 2px;
+      gap: var(--stave-space-0-5);
     }
 
     .timer-pill,
     .speed-pill {
       padding: 2px 6px;
-      font-size: 10px;
+      font-size: var(--stave-text-xs);
     }
 
     .timer-pill {

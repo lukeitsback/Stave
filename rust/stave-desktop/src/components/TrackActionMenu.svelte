@@ -483,7 +483,7 @@
   .track-action-menu {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     flex-shrink: 0;
   }
 
@@ -491,8 +491,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 30px;
-    block-size: 30px;
+    inline-size: 32px;
+    block-size: 32px;
     padding: 0;
     border: 0;
     border-radius: var(--stave-radius-pill);
@@ -544,7 +544,7 @@
 
   .like-btn,
   .download-btn {
-    opacity: 0;
+    opacity: 0.45;
   }
 
   .like-btn.liked {
@@ -573,15 +573,15 @@
   }
 
   .more-btn.compact {
-    inline-size: 28px;
-    block-size: 28px;
+    inline-size: 32px;
+    block-size: 32px;
     background-color: color-mix(in srgb, #121414 86%, transparent);
-    color: #ffffff;
+    color: var(--stave-on-artwork);
   }
 
   .more-btn.compact:hover {
     background-color: color-mix(in srgb, #121414 90%, transparent);
-    color: #ffffff;
+    color: var(--stave-on-artwork);
   }
 
   .track-menu-popover {
@@ -593,14 +593,14 @@
     border-radius: 12px;
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
-    border: 1px solid var(--stave-hairline-strong);
-    box-shadow: 0 12px 32px rgb(0 0 0 / 0.36);
+    border: 0.5px solid var(--stave-hairline-strong);
+    box-shadow: var(--stave-shadow-raised);
   }
 
   .track-menu-popover:is(:popover-open, :global(.\:popover-open)) {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -630,11 +630,10 @@
     inline-size: 100%;
     padding: 8px 10px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     background: transparent;
     color: var(--stave-text-primary);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 500;
     text-align: start;
     cursor: pointer;

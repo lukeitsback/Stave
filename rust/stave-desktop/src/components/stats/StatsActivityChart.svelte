@@ -255,14 +255,14 @@
 
   .activity-header h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .activity-sub {
     margin: 2px 0 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
   }
@@ -279,7 +279,7 @@
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -298,8 +298,7 @@
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
     transition: background-color var(--stave-dur-micro) var(--stave-ease-out),
@@ -362,7 +361,7 @@
     border: 0.5px solid var(--stave-hairline);
     background-color: var(--stave-surface-low);
     color: var(--stave-text-secondary);
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -415,7 +414,7 @@
   .axis-row {
     display: flex;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
   }
@@ -434,7 +433,7 @@
   .activity-table {
     inline-size: 100%;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
   }
 
   .activity-table th {
@@ -464,7 +463,7 @@
 
   .muted {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 

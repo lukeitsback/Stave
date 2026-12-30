@@ -276,7 +276,7 @@
   .stave-dialog {
     inline-size: min(520px, calc(100vw - 32px));
     padding: 0;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
@@ -316,11 +316,11 @@
   .toggle-label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: 4px var(--stave-space-2);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-primary);
     cursor: pointer;
@@ -353,12 +353,11 @@
 
   .preset-chip {
     padding: 5px var(--stave-space-3);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
     background-color: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -387,7 +386,7 @@
 
   .bass-section {
     padding-block-start: var(--stave-space-3);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .band-row {
@@ -398,14 +397,14 @@
   }
 
   .band-label {
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-primary);
   }
 
   .band-value {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
@@ -421,15 +420,14 @@
     justify-content: flex-end;
     gap: var(--stave-space-2);
     padding-block-start: var(--stave-space-2);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .secondary-btn,
   .primary-btn {
     padding: var(--stave-space-2) var(--stave-space-4);
     border-radius: var(--stave-radius-pill);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     cursor: pointer;
   }

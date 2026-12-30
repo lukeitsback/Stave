@@ -45,7 +45,7 @@
 
   .stave-wordmark {
     font-family: var(--stave-font-sans);
-    font-size: 20px;
+    font-size: var(--stave-text-xl);
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 1;

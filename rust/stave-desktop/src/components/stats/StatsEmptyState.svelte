@@ -104,7 +104,7 @@
 
   .eyebrow {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     color: var(--stave-text-tertiary);
@@ -120,7 +120,7 @@
 
   .body {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     line-height: 1.5;
     color: var(--stave-text-secondary);
   }
@@ -137,8 +137,7 @@
   .cta-secondary {
     padding: 9px 18px;
     border-radius: var(--stave-radius-card);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     cursor: pointer;
     transition: opacity var(--stave-dur-micro) var(--stave-ease-out);

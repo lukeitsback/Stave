@@ -144,7 +144,7 @@
 
   .hero-eyebrow {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     color: var(--stave-text-tertiary);
@@ -161,7 +161,7 @@
 
   .hero-subline {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     line-height: 1.45;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
@@ -179,11 +179,10 @@
   .cta-secondary {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: 9px 16px;
     border-radius: var(--stave-radius-card);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     cursor: pointer;
     transition: opacity var(--stave-dur-micro) var(--stave-ease-out),
@@ -253,19 +252,19 @@
   .dominant-meta {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     max-inline-size: 100%;
   }
 
   .dominant-tag {
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     color: var(--stave-text-tertiary);
   }
 
   .dominant-title {
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 700;
     color: var(--stave-text-hero);
     overflow: hidden;
@@ -274,7 +273,7 @@
   }
 
   .dominant-sub {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
   }
@@ -296,7 +295,7 @@
     .dominant-fallback {
       inline-size: 72px;
       block-size: 72px;
-      font-size: 20px;
+      font-size: var(--stave-text-xl);
     }
   }
 

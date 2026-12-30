@@ -274,7 +274,7 @@
     inline-size: min(460px, calc(100vw - 32px));
     max-block-size: calc(100dvh - 48px);
     padding: 0;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
@@ -308,7 +308,7 @@
 
   .dialog-sub {
     margin: 4px 0 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -334,14 +334,14 @@
 
   .status-note {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-primary);
   }
 
   .error-note {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-destructive);
   }
@@ -349,7 +349,7 @@
   .playlist-list-wrap {
     max-block-size: 220px;
     overflow-y: auto;
-    border: 1px solid var(--stave-hairline);
+    border: 0.5px solid var(--stave-hairline);
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface-low);
   }
@@ -357,7 +357,7 @@
   .empty-note {
     margin: 0;
     padding: var(--stave-space-4);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
     text-align: center;
   }
@@ -368,7 +368,12 @@
     padding: var(--stave-space-1);
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
+  }
+
+  .playlist-list > li {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 52px;
   }
 
   .playlist-item {
@@ -382,7 +387,6 @@
     border-radius: var(--stave-radius-thumb);
     background: transparent;
     color: var(--stave-text-primary);
-    font-family: var(--stave-font-sans);
     text-align: start;
     cursor: pointer;
   }
@@ -404,11 +408,11 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .pl-title {
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     color: inherit;
     overflow: hidden;
@@ -417,13 +421,13 @@
   }
 
   .pl-count {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
   }
 
   .pl-action {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-secondary);
     flex-shrink: 0;
@@ -434,12 +438,12 @@
     flex-direction: column;
     gap: var(--stave-space-3);
     padding-block-start: var(--stave-space-3);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .form-title {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
@@ -451,7 +455,7 @@
   }
 
   .field-label {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-secondary);
   }
@@ -465,7 +469,7 @@
     background-color: var(--stave-surface-low);
     color: var(--stave-text-hero);
     font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .text-input::placeholder {
@@ -483,8 +487,7 @@
   .primary-btn {
     padding: var(--stave-space-2) var(--stave-space-4);
     border-radius: var(--stave-radius-pill);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     cursor: pointer;
   }
