@@ -16,6 +16,7 @@
     onNavigate: (view: AppView, tab?: LibraryTab) => void;
     onOpenSettings: () => void;
     onOpenPalette?: () => void;
+    onOpenShortcuts?: () => void;
   }
 
   let {
@@ -31,6 +32,7 @@
     onNavigate,
     onOpenSettings,
     onOpenPalette,
+    onOpenShortcuts,
   }: Props = $props();
 
   let sidebarEl: HTMLElement | undefined = $state();
@@ -188,6 +190,7 @@
       bind:this={btnRefs['library:likes']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'likes' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'likes' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'likes')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -201,6 +204,7 @@
       bind:this={btnRefs['library:playlists']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'playlists' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'playlists' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'playlists')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -215,6 +219,7 @@
       bind:this={btnRefs['library:albums']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'albums' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'albums' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'albums')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -229,6 +234,7 @@
       bind:this={btnRefs['library:artists']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'artists' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'artists' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'artists')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -243,6 +249,7 @@
       bind:this={btnRefs['library:downloads']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'downloads' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'downloads' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'downloads')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -258,6 +265,7 @@
       bind:this={btnRefs['library:local']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'local' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'local' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'local')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -269,6 +277,21 @@
   </div>
 
   <div class="sidebar-footer">
+    {#if onOpenShortcuts}
+      <button
+        type="button"
+        class="nav-item shortcuts-btn"
+        onclick={onOpenShortcuts}
+        aria-label={t('sidebar.shortcutsAria')}
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8" />
+        </svg>
+        <span class="nav-label">{t('sidebar.shortcuts')}</span>
+        <kbd class="shortcut-kbd">?</kbd>
+      </button>
+    {/if}
     <button
       type="button"
       class="nav-item settings-btn"
@@ -450,6 +473,15 @@
 
   .settings-btn {
     color: var(--stave-text-primary);
+  }
+
+  .shortcut-kbd {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 0.5px solid var(--stave-hairline-strong);
+    color: var(--stave-text-tertiary);
   }
 
   .palette-trigger {

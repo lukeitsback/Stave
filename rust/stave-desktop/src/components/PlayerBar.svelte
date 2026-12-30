@@ -166,6 +166,28 @@
     }
   }
 
+  function handleSeekKeyDown(event: KeyboardEvent): void {
+    if (!currentTrack || safeDuration <= 0) return;
+    let target: number | null = null;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      target = clampedTime - 5;
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      target = clampedTime + 5;
+    } else if (event.key === 'PageDown') {
+      target = clampedTime - 15;
+    } else if (event.key === 'PageUp') {
+      target = clampedTime + 15;
+    } else if (event.key === 'Home') {
+      target = 0;
+    } else if (event.key === 'End') {
+      target = safeDuration;
+    }
+    if (target === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSeek(Math.min(safeDuration, Math.max(0, target)));
+  }
+
   function handleVolumeInput(event: Event): void {
     const val = Number((event.currentTarget as HTMLInputElement).value);
     if (Number.isFinite(val)) {
@@ -306,9 +328,11 @@
           <button
             type="button"
             class={['ctrl-btn ctrl-btn-sm', isCurrentDownloaded && 'liked']}
-            disabled={isCurrentDownloading}
+            aria-disabled={isCurrentDownloading}
+            aria-busy={isCurrentDownloading}
             aria-pressed={isCurrentDownloaded}
             onclick={() => {
+              if (isCurrentDownloading) return;
               if (isCurrentDownloaded && onRemoveDownloadCurrent) {
                 onRemoveDownloadCurrent();
               } else if (!isCurrentDownloaded && onDownloadCurrent) {
@@ -380,8 +404,13 @@
       <button
         type="button"
         class={['play-btn', isPlaying && 'is-playing']}
-        disabled={!currentTrack || loadingTrack}
-        onclick={onTogglePlay}
+        disabled={!currentTrack}
+        aria-disabled={!currentTrack || loadingTrack}
+        aria-busy={loadingTrack}
+        onclick={() => {
+          if (!currentTrack || loadingTrack) return;
+          onTogglePlay();
+        }}
         aria-label={isPlaying ? t('common.pause') : t('common.play')}
         title={t('player.playPauseTitle')}
       >
@@ -432,10 +461,11 @@
         class="seek-slider"
         min="0"
         max={seekMax}
-        step="0.1"
+        step="1"
         value={seekValue}
         disabled={!currentTrack || safeDuration <= 0}
         oninput={handleSeekInput}
+        onkeydown={handleSeekKeyDown}
         aria-label={t('player.seekPositionAria')}
         aria-valuetext={t('player.seekValueText', { current: formatDuration(clampedTime), total: formatDuration(safeDuration) })}
         style:--attr-min="0"
@@ -504,6 +534,7 @@
 
     <button
       type="button"
+      data-queue-toggle
       class={['action-btn queue-toggle-btn', queueOpen && 'active']}
       aria-pressed={queueOpen}
       onclick={onToggleQueue}
@@ -518,6 +549,7 @@
 
     <button
       type="button"
+      data-lyrics-toggle
       class={['action-btn', lyricsOpen && 'active']}
       aria-pressed={lyricsOpen}
       onclick={onToggleLyrics}

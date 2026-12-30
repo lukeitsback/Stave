@@ -282,6 +282,10 @@
   let activeLibraryTab: LibraryTab = $state('likes');
   let searchViewRef: { focusSearchInput: () => void } | undefined = $state();
   let statusToast: string | null = $state(null);
+  let toastAnnouncement = $state('');
+  let viewAnnouncement = $state('');
+  let workspaceEl: HTMLElement | undefined = $state();
+  let panelReturnFocusEl: HTMLElement | null = null;
   let statusToastTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Home state
@@ -639,6 +643,10 @@
 
   function showStatusToast(message: string): void {
     statusToast = message;
+    toastAnnouncement = '';
+    requestAnimationFrame(() => {
+      toastAnnouncement = decodeRustMessage(message);
+    });
     if (statusToastTimer) {
       clearTimeout(statusToastTimer);
     }
@@ -646,6 +654,10 @@
       statusToastTimer = undefined;
       statusToast = null;
     }, 2500);
+  }
+
+  function showActionError(message: string): void {
+    lastError = message;
   }
 
   function applyPlaybackSnapshot(snap: PlaybackSnapshot): void {
@@ -790,6 +802,17 @@
     if (tab) {
       activeLibraryTab = tab;
     }
+    const labelMap: Record<AppView, string> = {
+      home: t('sidebar.home'),
+      search: t('sidebar.search'),
+      library: t('sidebar.library'),
+      party: t('sidebar.party'),
+      stats: t('sidebar.stats'),
+    };
+    viewAnnouncement = '';
+    requestAnimationFrame(() => {
+      viewAnnouncement = t('app.viewChanged', { view: labelMap[view] });
+    });
     void setUiResumeState(activeView, activeLibraryTab).catch(() => {});
     if (view === 'stats') {
       void refreshStats();
@@ -927,7 +950,7 @@
         showStatusToast(t('toast.playlistNotFound'));
       }
     } catch (err) {
-      showStatusToast(formatErrorMessage(err, t('error.loadCatalogPlaylist')));
+      showActionError(formatErrorMessage(err, t('error.loadCatalogPlaylist')));
     }
   }
 
@@ -1075,7 +1098,7 @@
       downloadedTracks = await listDownloadedTracks();
       return true;
     } catch (err) {
-      showStatusToast(formatErrorMessage(err, t('error.downloadOffline')));
+      showActionError(formatErrorMessage(err, t('error.downloadOffline')));
       return false;
     } finally {
       const next = new Set(downloadingIds);
@@ -1127,7 +1150,7 @@
           void partyAddTrack(track)
             .then(() => showStatusToast(t('toast.trackAddedToPartyNamed', { title: track.title })))
             .catch((err) =>
-              showStatusToast(formatErrorMessage(err, t('error.addTrackToParty'))),
+              showActionError(formatErrorMessage(err, t('error.addTrackToParty'))),
             );
         }
       : undefined,
@@ -1139,7 +1162,7 @@
       downloadedTracks = await listDownloadedTracks();
       showStatusToast(t('toast.downloadRemoved'));
     } catch (err) {
-      showStatusToast(formatErrorMessage(err, t('error.removeDownload')));
+      showActionError(formatErrorMessage(err, t('error.removeDownload')));
     }
   }
 
@@ -1512,12 +1535,47 @@
     void playbackCycleRepeat();
   }
 
+  function openRightPanel(panel: 'queue' | 'lyrics'): void {
+    if (rightPanel === 'none') {
+      panelReturnFocusEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    rightPanel = panel;
+  }
+
+  function closeRightPanel(restoreFocus = true): void {
+    if (rightPanel === 'none') return;
+    const prevKind = rightPanel;
+    const hadFocusInPanel = Boolean(
+      document.activeElement?.closest('.queue-panel, .lyrics-panel'),
+    );
+    rightPanel = 'none';
+    if (restoreFocus || hadFocusInPanel) {
+      void tick().then(() => {
+        if (
+          panelReturnFocusEl?.isConnected &&
+          panelReturnFocusEl !== document.body &&
+          !panelReturnFocusEl.closest('.queue-panel, .lyrics-panel')
+        ) {
+          panelReturnFocusEl.focus();
+        } else {
+          const sel = prevKind === 'queue' ? '[data-queue-toggle]' : '[data-lyrics-toggle]';
+          const fallback = document.querySelector<HTMLElement>(sel);
+          (fallback ?? workspaceEl)?.focus();
+        }
+        panelReturnFocusEl = null;
+      });
+    }
+  }
+
   function handleToggleQueue(): void {
-    rightPanel = rightPanel === 'queue' ? 'none' : 'queue';
+    if (rightPanel === 'queue') closeRightPanel(true);
+    else openRightPanel('queue');
   }
 
   function handleToggleLyrics(): void {
-    rightPanel = rightPanel === 'lyrics' ? 'none' : 'lyrics';
+    if (rightPanel === 'lyrics') closeRightPanel(true);
+    else openRightPanel('lyrics');
   }
 
   function handlePlayNext(track: Track): void {
@@ -1600,8 +1658,7 @@
   function handleEqReset(): void {
     eqGains = [0, 0, 0, 0, 0];
     bassBoostDb = 0;
-    eqEnabled = true;
-    void playbackSetEq(true, eqGains, 0);
+    void playbackSetEq(eqEnabled, eqGains, 0);
   }
 
   function handleLoudnessChange(enabled: boolean): void {
@@ -1802,11 +1859,119 @@
   }
 
   function handleKeyDown(event: KeyboardEvent): void {
-    if (document.querySelector('dialog[open]')) {
+    let popoverOpen = false;
+    try {
+      popoverOpen = Boolean(document.querySelector(':popover-open'));
+    } catch {
+      popoverOpen = false;
+    }
+    if (!popoverOpen) {
+      popoverOpen = Boolean(document.querySelector('[data-track-action-menu-popover]'));
+    }
+    if (popoverOpen) {
       return;
     }
 
     const keyLower = event.key.toLowerCase();
+    const isPlainLowerLetter =
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.getModifierState?.('CapsLock') &&
+      event.key === keyLower;
+
+    const target = event.target as HTMLElement | null;
+    const isEditable = Boolean(
+      target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable),
+    );
+
+    const openDialogs = Array.from(document.querySelectorAll('dialog[open]'));
+    if (openDialogs.length > 0) {
+      const onlyNowPlaying = nowPlayingOpen && openDialogs.length === 1;
+      const onlyShortcuts = shortcutsOpen && openDialogs.length === 1;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && keyLower === 'k') {
+        if (onlyNowPlaying || onlyShortcuts) {
+          event.preventDefault();
+          if (onlyNowPlaying) nowPlayingOpen = false;
+          if (onlyShortcuts) shortcutsOpen = false;
+          void tick().then(() => {
+            paletteOpen = true;
+          });
+        }
+        return;
+      }
+      if (isEditable) return;
+      if (
+        event.key === '?' &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.repeat
+      ) {
+        if (shortcutsOpen) {
+          event.preventDefault();
+          shortcutsOpen = false;
+        } else if (onlyNowPlaying) {
+          event.preventDefault();
+          shortcutsOpen = true;
+        }
+        return;
+      }
+      if (onlyNowPlaying && !event.repeat && isPlainLowerLetter && keyLower === 'f') {
+        event.preventDefault();
+        nowPlayingOpen = false;
+        return;
+      }
+      if (onlyNowPlaying) {
+        if (event.ctrlKey || event.metaKey) {
+          if (event.altKey) return;
+          if (event.code === 'ArrowLeft') {
+            event.preventDefault();
+            handlePrev();
+          } else if (event.code === 'ArrowRight') {
+            event.preventDefault();
+            handleNext();
+          } else if (event.code === 'ArrowUp') {
+            event.preventDefault();
+            handleVolumeChange(volume + 0.05);
+          } else if (event.code === 'ArrowDown') {
+            event.preventDefault();
+            handleVolumeChange(volume - 0.05);
+          }
+          return;
+        }
+        if (event.altKey) return;
+        if (event.code === 'Space' && !event.repeat) {
+          if (target?.closest('button, a, [role="button"], [role="tab"], input, select, textarea')) {
+            return;
+          }
+          event.preventDefault();
+          handleTogglePlay();
+          return;
+        }
+        if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
+          if (target?.closest('button, a, [role="button"], [role="tab"], [role="radio"], [role="radiogroup"], [role="grid"], [role="gridcell"], [role="listbox"], [role="menu"], input[type="range"]')) {
+            return;
+          }
+          if (!currentTrack || duration <= 0) return;
+          event.preventDefault();
+          handleSeek(currentTime + (event.code === 'ArrowLeft' ? -5 : 5));
+          return;
+        }
+        if (!event.repeat && isPlainLowerLetter) {
+          if (keyLower === 'm') handleToggleMute();
+          else if (keyLower === 's') handleToggleShuffle();
+          else if (keyLower === 'r') handleCycleRepeat();
+        }
+      }
+      return;
+    }
+
     if ((event.ctrlKey || event.metaKey) && !event.altKey && keyLower === 'k') {
       event.preventDefault();
       paletteOpen = true;
@@ -1821,16 +1986,16 @@
       return;
     }
 
-    const target = event.target as HTMLElement | null;
-    const isEditable = Boolean(
-      target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable),
-    );
     if (isEditable) {
       return;
+    }
+
+    if (event.key === 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (rightPanel !== 'none') {
+        event.preventDefault();
+        closeRightPanel(true);
+        return;
+      }
     }
 
     if (event.ctrlKey || event.metaKey) {
@@ -1865,7 +2030,11 @@
     }
 
     if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
-      if (target?.closest('[role="tab"], input[type="range"]')) {
+      if (
+        target?.closest(
+          'button, a, [role="button"], [role="tab"], [role="radio"], [role="radiogroup"], [role="grid"], [role="gridcell"], [role="listbox"], [role="menu"], input[type="range"]',
+        )
+      ) {
         return;
       }
       if (!currentTrack || duration <= 0) return;
@@ -1882,6 +2051,8 @@
       shortcutsOpen = !shortcutsOpen;
       return;
     }
+
+    if (!isPlainLowerLetter) return;
 
     switch (keyLower) {
       case 'f':
@@ -2286,9 +2457,15 @@
     onNavigate={handleNavigate}
     onOpenSettings={handleOpenSettings}
     onOpenPalette={() => (paletteOpen = true)}
+    onOpenShortcuts={() => (shortcutsOpen = true)}
   />
 
-  <main class={['workspace', rightPanel !== 'none' && 'with-rail', (lastError !== null || showUpdateBanner) && 'has-error']}>
+  <main
+    bind:this={workspaceEl}
+    tabindex="-1"
+    class={['workspace', rightPanel !== 'none' && 'with-rail', (lastError !== null || showUpdateBanner) && 'has-error']}
+  >
+    <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{viewAnnouncement}</div>
     {#if lastError !== null || showUpdateBanner}
       <div class="top-banners">
         {#if lastError !== null}
@@ -2303,7 +2480,11 @@
               type="button"
               class="error-banner-close"
               aria-label={t('app.dismissErrorAria')}
-              onclick={() => (lastError = null)}
+              onclick={() => {
+                const hadFocus = document.activeElement?.closest('.error-banner') != null;
+                lastError = null;
+                if (hadFocus) void tick().then(() => workspaceEl?.focus());
+              }}
             >
               <svg
                 width="16"
@@ -2365,8 +2546,10 @@
                   class="error-banner-close"
                   aria-label={t('settings.updates.dismissBannerAria')}
                   onclick={() => {
+                    const hadFocus = document.activeElement?.closest('.update-banner') != null;
                     updateInstallError = null;
                     updateBannerDismissed = true;
+                    if (hadFocus) void tick().then(() => workspaceEl?.focus());
                   }}
                 >
                   <svg
@@ -2405,8 +2588,10 @@
                   class="error-banner-close"
                   aria-label={t('settings.updates.dismissBannerAria')}
                   onclick={() => {
+                    const hadFocus = document.activeElement?.closest('.update-banner') != null;
                     updateInstallStatus = null;
                     updateBannerDismissed = true;
+                    if (hadFocus) void tick().then(() => workspaceEl?.focus());
                   }}
                 >
                   <svg
@@ -2471,7 +2656,11 @@
                   class="error-banner-close"
                   aria-label={t('settings.updates.dismissBannerAria')}
                   disabled={updateInstalling}
-                  onclick={() => (updateBannerDismissed = true)}
+                  onclick={() => {
+                    const hadFocus = document.activeElement?.closest('.update-banner') != null;
+                    updateBannerDismissed = true;
+                    if (hadFocus) void tick().then(() => workspaceEl?.focus());
+                  }}
                 >
                   <svg
                     width="16"
@@ -2634,17 +2823,17 @@
             currentTrack,
             Math.round(currentTime * 1000),
             isPlaying,
-          ).catch((err) => showStatusToast(formatErrorMessage(err, t('error.createParty'))))
+          ).catch((err) => showActionError(formatErrorMessage(err, t('error.createParty'))))
         }
         onJoinRoom={(code, name) =>
           void partyJoinRoom(code, name).catch((err) =>
-            showStatusToast(formatErrorMessage(err, t('error.joinParty'))),
+            showActionError(formatErrorMessage(err, t('error.joinParty'))),
           )
         }
         onLeaveRoom={() => void partyLeaveRoom().catch(() => {})}
         onSetPermissions={(allow) =>
           void partySetPermissions(allow).catch((err) =>
-            showStatusToast(formatErrorMessage(err, t('error.partyPermissions'))),
+            showActionError(formatErrorMessage(err, t('error.partyPermissions'))),
           )
         }
         onSetListenAlong={(enabled) =>
@@ -2652,7 +2841,7 @@
         }
         onPlayQueueItem={(qid) =>
           void partyPlayQueueItem(qid).catch((err) =>
-            showStatusToast(formatErrorMessage(err, t('error.partyChangeTrack'))),
+            showActionError(formatErrorMessage(err, t('error.partyChangeTrack'))),
           )
         }
         onRemoveQueueItem={(qid) =>
@@ -2672,7 +2861,7 @@
             void partyAddTrack(currentTrack)
               .then(() => showStatusToast(t('toast.trackAddedToParty')))
               .catch((err) =>
-                showStatusToast(formatErrorMessage(err, t('error.addTrackToParty'))),
+                showActionError(formatErrorMessage(err, t('error.addTrackToParty'))),
               );
           }
         }}
@@ -2787,7 +2976,7 @@
                 showStatusToast(t('toast.playlistCoverUpdated'));
               }
             })
-            .catch((err) => showStatusToast(formatErrorMessage(err, t('error.playlistCover'))))
+            .catch((err) => showActionError(formatErrorMessage(err, t('error.playlistCover'))))
         }
         onClearPlaylistCover={(playlistId) =>
           void clearPlaylistCover(playlistId)
@@ -2802,7 +2991,7 @@
             .then((dest) => {
               if (dest) showStatusToast(t('toast.playlistExportedM3u'));
             })
-            .catch((err) => showStatusToast(formatErrorMessage(err, t('error.exportM3u'))))
+            .catch((err) => showActionError(formatErrorMessage(err, t('error.exportM3u'))))
         }
         onDownloadPlaylist={(pl) => void downloadBatchTracks(pl.title, pl.tracks)}
         onDownloadTrack={(track) => void handleDownloadTrack(track)}
@@ -2819,7 +3008,7 @@
         error={lyricsError}
         {activeLyricIndex}
         onSeek={handleSeek}
-        onClose={() => (rightPanel = 'none')}
+        onClose={() => closeRightPanel(true)}
       />
     {:else if queueOpen}
       <QueuePanel
@@ -2836,7 +3025,7 @@
         onToggleAutoplay={() => handleAutoplayChange(!autoplayEnabled)}
         onOpenArtist={(artistId, artistName) =>
           void openArtistDetail(artistId, artistName)}
-        onClose={() => (rightPanel = 'none')}
+        onClose={() => closeRightPanel(true)}
       />
     {/if}
   </main>
@@ -2905,279 +3094,265 @@
   </div>
 </div>
 
-{#if statusToast}
-  <div class="status-toast-slot">
+<div class="status-toast-slot">
+  <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{toastAnnouncement}</div>
+  {#if statusToast}
     <div
       class="status-toast"
-      role="status"
-      aria-live="polite"
+      aria-hidden="true"
       transition:fly={{ y: 10, duration: prefersReducedMotion() ? 0 : 180 }}
     >
       {decodeRustMessage(statusToast)}
     </div>
-  </div>
-{/if}
+  {/if}
+</div>
 
-{#if eqOpen}
-  <EqualizerModal
-    open={eqOpen}
-    {eqEnabled}
-    {eqGains}
-    {bassBoostDb}
-    onClose={() => (eqOpen = false)}
-    onToggleEnabled={handleEqEnabled}
-    onBandChange={handleEqBandChange}
-    onApplyPreset={handleEqPreset}
-    onBassBoostChange={handleBassBoostChange}
-    onReset={handleEqReset}
-  />
-{/if}
+<EqualizerModal
+  open={eqOpen}
+  {eqEnabled}
+  {eqGains}
+  {bassBoostDb}
+  onClose={() => (eqOpen = false)}
+  onToggleEnabled={handleEqEnabled}
+  onBandChange={handleEqBandChange}
+  onApplyPreset={handleEqPreset}
+  onBassBoostChange={handleBassBoostChange}
+  onReset={handleEqReset}
+/>
 
-{#if settingsOpen}
-  <SettingsModal
-    open={settingsOpen}
-    initialSection={settingsInitialSection}
-    {theme}
-    {language}
-    {loudnessEnabled}
-    {loudnessDb}
-    {recommendedGainDb}
-    {audioQuality}
-    {autoplayEnabled}
-    {closeToTray}
-    {discordRpcEnabled}
-    {gpuCompositingStatus}
-    {youtubeAuthStatus}
-    {updateInfo}
-    {updateChecking}
-    {updateInstalling}
-    {updateProgress}
-    {updateCheckError}
-    {updateInstallError}
-    {updateInstallStatus}
-    localFolderCount={localFolders.length}
-    localTrackCount={localTracks.length}
-    {localScanning}
-    downloadedCount={downloadedTracks.length}
-    {downloadedBytes}
-    onClearAllDownloads={() =>
-      void clearAllDownloads()
-        .then(() => {
-          downloadedTracks = [];
-          showStatusToast(t('toast.downloadsCleared'));
-        })
-        .catch((err) => showStatusToast(formatErrorMessage(err, t('error.removeDownload'))))
-    }
-    {backupBusy}
-    {backupStatus}
-    {backupError}
-    {lastBackupSummary}
-    {importingPlaylist}
-    {playlistImportSummary}
-    {playlistImportError}
-    {diagnostics}
-    {diagnosticsLoading}
-    {diagnosticsError}
-    {recoveryStatus}
-    {recoveryTesting}
-    canTestRecovery={activeTrackKey !== null}
-    e2eEnabled={E2E_ENABLED}
-    onClose={() => {
-      settingsOpen = false;
-      settingsInitialSection = null;
-    }}
-    onThemeChange={handleThemeChange}
-    onLanguageChange={handleLanguageChange}
-    onLoudnessChange={handleLoudnessChange}
-    onAudioQualityChange={handleAudioQualityChange}
-    onAutoplayChange={handleAutoplayChange}
-    onCloseToTrayChange={handleCloseToTrayChange}
-    onDiscordRpcChange={(enabled) => {
-      discordRpcEnabled = enabled;
-      scheduleSaveSettings(true);
-    }}
-    onGpuCompositingChange={async (disable) => {
-      try {
-        gpuCompositingStatus = await setGpuCompositingSetting(disable);
-        showStatusToast(
-          gpuCompositingStatus.restartRequired
-            ? t('toast.gpuRestartRequired')
-            : t('toast.gpuUpdated'),
-        );
-      } catch (err) {
-        showStatusToast(formatErrorMessage(err, t('error.saveGpu')));
-      }
-    }}
-    onSaveYouTubeAuth={async (cookie, sapisid, authUser) => {
-      youtubeAuthStatus = await saveYouTubeAuth(
-        cookie,
-        sapisid.trim() || null,
-        authUser.trim() || null,
+<SettingsModal
+  open={settingsOpen}
+  initialSection={settingsInitialSection}
+  {theme}
+  {language}
+  {loudnessEnabled}
+  {loudnessDb}
+  {recommendedGainDb}
+  {audioQuality}
+  {autoplayEnabled}
+  {closeToTray}
+  {discordRpcEnabled}
+  {gpuCompositingStatus}
+  {youtubeAuthStatus}
+  {updateInfo}
+  {updateChecking}
+  {updateInstalling}
+  {updateProgress}
+  {updateCheckError}
+  {updateInstallError}
+  {updateInstallStatus}
+  localFolderCount={localFolders.length}
+  localTrackCount={localTracks.length}
+  {localScanning}
+  downloadedCount={downloadedTracks.length}
+  {downloadedBytes}
+  onClearAllDownloads={() =>
+    void clearAllDownloads()
+      .then(() => {
+        downloadedTracks = [];
+        showStatusToast(t('toast.downloadsCleared'));
+      })
+      .catch((err) => showActionError(formatErrorMessage(err, t('error.removeDownload'))))
+  }
+  {backupBusy}
+  {backupStatus}
+  {backupError}
+  {lastBackupSummary}
+  {importingPlaylist}
+  {playlistImportSummary}
+  {playlistImportError}
+  {diagnostics}
+  {diagnosticsLoading}
+  {diagnosticsError}
+  {recoveryStatus}
+  {recoveryTesting}
+  canTestRecovery={activeTrackKey !== null}
+  e2eEnabled={E2E_ENABLED}
+  onClose={() => {
+    settingsOpen = false;
+    settingsInitialSection = null;
+  }}
+  onThemeChange={handleThemeChange}
+  onLanguageChange={handleLanguageChange}
+  onLoudnessChange={handleLoudnessChange}
+  onAudioQualityChange={handleAudioQualityChange}
+  onAutoplayChange={handleAutoplayChange}
+  onCloseToTrayChange={handleCloseToTrayChange}
+  onDiscordRpcChange={(enabled) => {
+    discordRpcEnabled = enabled;
+    scheduleSaveSettings(true);
+  }}
+  onGpuCompositingChange={async (disable) => {
+    try {
+      gpuCompositingStatus = await setGpuCompositingSetting(disable);
+      showStatusToast(
+        gpuCompositingStatus.restartRequired
+          ? t('toast.gpuRestartRequired')
+          : t('toast.gpuUpdated'),
       );
-      showStatusToast(t('toast.youtubeSaved'));
-    }}
-    onClearYouTubeAuth={async () => {
-      youtubeAuthStatus = await clearYouTubeAuth();
-      showStatusToast(t('toast.youtubeDisconnected'));
-    }}
-    onCheckUpdate={() => {
-      updateChecking = true;
-      updateCheckError = null;
-      updateInstallError = null;
-      updateInstallStatus = null;
-      void checkDesktopUpdate()
-        .then((info) => {
-          updateInfo = info;
-          if (info.updateAvailable) updateBannerDismissed = false;
-        })
-        .catch((err) => {
-          updateCheckError = formatErrorMessage(
-            err,
-            t('settings.updates.checkError'),
-          );
-        })
-        .finally(() => {
-          updateChecking = false;
-        });
-    }}
-    onInstallUpdate={handleInstallUpdate}
-    onManageLocalFolders={() => handleNavigate('library', 'local')}
-    onRescanLocalFolders={() => void handleRescanLocalFolders().catch(() => {})}
-    onExportBackup={() => void handleExportBackup()}
-    onImportBackup={(mode) => void handleImportBackup(mode)}
-    onImportPlaylistFile={() => void handleImportPlaylistFile()}
-    onOpenUrlImport={() => (urlImportOpen = true)}
-    onRefreshDiagnostics={() => void refreshDiagnostics().catch(() => {})}
-    onTrigger403Test={() => void handleTrigger403Test()}
-  />
-{/if}
-
-{#if pickerOpen && pickerTrack}
-  <PlaylistPickerModal
-    open={pickerOpen}
-    track={pickerTrack}
-    {playlists}
-    onClose={() => {
-      pickerOpen = false;
-      pickerTrack = null;
-    }}
-    onAddTrack={handleAddTrackToPlaylist}
-    onCreateAndAdd={handleCreateAndAddTrack}
-  />
-{/if}
-
-{#if urlImportOpen}
-  <PlaylistUrlImportModal
-    open={urlImportOpen}
-    onClose={() => {
-      if (!urlImportBusy) urlImportOpen = false;
-    }}
-    onInspectUrl={async (url) => {
-      if (urlImportBusy) throw new Error(t('urlImport.errorAnalyze'));
-      urlImportBusy = true;
-      try {
-        return await inspectPlaylistUrl(url);
-      } finally {
-        urlImportBusy = false;
-      }
-    }}
-    onImportPreview={async (preview, customTitle) => {
-      if (urlImportBusy) throw new Error(t('urlImport.errorImport'));
-      urlImportBusy = true;
-      try {
-        const res = await importPlaylistFromPreview(preview, customTitle);
-        await refreshLibrary();
-        showStatusToast(
-          t('toast.urlPlaylistImported', {
-            title: res.title,
-            matched: res.matchedCatalog,
-            fallback: res.fallbackImported,
-          }),
+    } catch (err) {
+      showActionError(formatErrorMessage(err, t('error.saveGpu')));
+    }
+  }}
+  onSaveYouTubeAuth={async (cookie, sapisid, authUser) => {
+    youtubeAuthStatus = await saveYouTubeAuth(
+      cookie,
+      sapisid.trim() || null,
+      authUser.trim() || null,
+    );
+    showStatusToast(t('toast.youtubeSaved'));
+  }}
+  onClearYouTubeAuth={async () => {
+    youtubeAuthStatus = await clearYouTubeAuth();
+    showStatusToast(t('toast.youtubeDisconnected'));
+  }}
+  onCheckUpdate={() => {
+    updateChecking = true;
+    updateCheckError = null;
+    updateInstallError = null;
+    updateInstallStatus = null;
+    void checkDesktopUpdate()
+      .then((info) => {
+        updateInfo = info;
+        if (info.updateAvailable) updateBannerDismissed = false;
+      })
+      .catch((err) => {
+        updateCheckError = formatErrorMessage(
+          err,
+          t('settings.updates.checkError'),
         );
-        return res;
-      } finally {
-        urlImportBusy = false;
-      }
-    }}
-    onOpenPlaylists={() => handleNavigate('library', 'playlists')}
-  />
-{/if}
+      })
+      .finally(() => {
+        updateChecking = false;
+      });
+  }}
+  onInstallUpdate={handleInstallUpdate}
+  onManageLocalFolders={() => handleNavigate('library', 'local')}
+  onRescanLocalFolders={() => void handleRescanLocalFolders().catch(() => {})}
+  onExportBackup={() => void handleExportBackup()}
+  onImportBackup={(mode) => void handleImportBackup(mode)}
+  onImportPlaylistFile={() => void handleImportPlaylistFile()}
+  onOpenUrlImport={() => (urlImportOpen = true)}
+  onRefreshDiagnostics={() => void refreshDiagnostics().catch(() => {})}
+  onTrigger403Test={() => void handleTrigger403Test()}
+/>
 
-{#if nowPlayingOpen}
-  <NowPlayingModal
-    open={nowPlayingOpen}
-    {currentTrack}
-    {isCurrentLiked}
-    isCurrentDownloaded={currentTrack ? downloadedIdSet.has(currentTrack.id) : false}
-    isCurrentDownloading={currentTrack ? downloadingIds.has(currentTrack.id) : false}
-    {isPlaying}
-    {loadingTrack}
-    {currentTime}
-    {duration}
-    {playbackRate}
-    {sleepTimer}
-    {canPrev}
-    {canNext}
-    {shuffleEnabled}
-    {repeatMode}
-    {lyrics}
-    {lyricsLoading}
-    {activeLyricIndex}
-    {eqEnabled}
-    onClose={() => (nowPlayingOpen = false)}
-    onTogglePlay={handleTogglePlay}
-    onPrev={handlePrev}
-    onNext={handleNext}
-    onSeek={handleSeek}
-    onToggleShuffle={handleToggleShuffle}
-    onCycleRepeat={handleCycleRepeat}
-    onPlaybackRateChange={handlePlaybackRateChange}
-    onSetSleepTimerMinutes={handleSetSleepTimerMinutes}
-    onSetSleepTimerEndOfTrack={handleSetSleepTimerEndOfTrack}
-    onCancelSleepTimer={handleCancelSleepTimer}
-    onToggleLikeCurrent={() => {
-      if (currentTrack) void handleToggleLike(currentTrack);
-    }}
-    onDownloadCurrent={() => {
-      if (currentTrack) void handleDownloadTrack(currentTrack);
-    }}
-    onRemoveDownloadCurrent={() => {
-      if (currentTrack) void handleRemoveDownloadTrack(currentTrack.id);
-    }}
-    onOpenAddCurrentToPlaylist={() => {
-      if (currentTrack) handleOpenAddToPlaylist(currentTrack);
-    }}
-    onOpenEq={() => (eqOpen = true)}
-    onOpenArtist={(artistId, artistName) => {
-      nowPlayingOpen = false;
-      void openArtistDetail(artistId, artistName);
-    }}
-    onOpenAlbum={(albumId, albumTitle, artistName) => {
-      nowPlayingOpen = false;
-      void openAlbumDetail(albumId, albumTitle, artistName);
-    }}
-    {nativeBars}
-  />
-{/if}
+<PlaylistPickerModal
+  open={pickerOpen && pickerTrack !== null}
+  track={pickerTrack}
+  {playlists}
+  onClose={() => {
+    pickerOpen = false;
+    pickerTrack = null;
+  }}
+  onAddTrack={handleAddTrackToPlaylist}
+  onCreateAndAdd={handleCreateAndAddTrack}
+/>
 
-{#if paletteOpen}
-  <CommandPaletteModal
-    open={paletteOpen}
-    commands={paletteCommands}
-    {playlists}
-    {savedAlbums}
-    tracks={paletteTracks}
-    onClose={() => (paletteOpen = false)}
-    onSelect={handlePaletteSelect}
-  />
-{/if}
+<PlaylistUrlImportModal
+  open={urlImportOpen}
+  onClose={() => {
+    if (!urlImportBusy) urlImportOpen = false;
+  }}
+  onInspectUrl={async (url) => {
+    if (urlImportBusy) throw new Error(t('urlImport.errorAnalyze'));
+    urlImportBusy = true;
+    try {
+      return await inspectPlaylistUrl(url);
+    } finally {
+      urlImportBusy = false;
+    }
+  }}
+  onImportPreview={async (preview, customTitle) => {
+    if (urlImportBusy) throw new Error(t('urlImport.errorImport'));
+    urlImportBusy = true;
+    try {
+      const res = await importPlaylistFromPreview(preview, customTitle);
+      await refreshLibrary();
+      showStatusToast(
+        t('toast.urlPlaylistImported', {
+          title: res.title,
+          matched: res.matchedCatalog,
+          fallback: res.fallbackImported,
+        }),
+      );
+      return res;
+    } finally {
+      urlImportBusy = false;
+    }
+  }}
+  onOpenPlaylists={() => handleNavigate('library', 'playlists')}
+/>
 
-{#if shortcutsOpen}
-  <ShortcutsModal
-    open={shortcutsOpen}
-    onClose={() => (shortcutsOpen = false)}
-  />
-{/if}
+<NowPlayingModal
+  open={nowPlayingOpen}
+  {currentTrack}
+  {isCurrentLiked}
+  isCurrentDownloaded={currentTrack ? downloadedIdSet.has(currentTrack.id) : false}
+  isCurrentDownloading={currentTrack ? downloadingIds.has(currentTrack.id) : false}
+  {isPlaying}
+  {loadingTrack}
+  {currentTime}
+  {duration}
+  {playbackRate}
+  {sleepTimer}
+  {canPrev}
+  {canNext}
+  {shuffleEnabled}
+  {repeatMode}
+  {lyrics}
+  {lyricsLoading}
+  {activeLyricIndex}
+  {eqEnabled}
+  onClose={() => (nowPlayingOpen = false)}
+  onTogglePlay={handleTogglePlay}
+  onPrev={handlePrev}
+  onNext={handleNext}
+  onSeek={handleSeek}
+  onToggleShuffle={handleToggleShuffle}
+  onCycleRepeat={handleCycleRepeat}
+  onPlaybackRateChange={handlePlaybackRateChange}
+  onSetSleepTimerMinutes={handleSetSleepTimerMinutes}
+  onSetSleepTimerEndOfTrack={handleSetSleepTimerEndOfTrack}
+  onCancelSleepTimer={handleCancelSleepTimer}
+  onToggleLikeCurrent={() => {
+    if (currentTrack) void handleToggleLike(currentTrack);
+  }}
+  onDownloadCurrent={() => {
+    if (currentTrack) void handleDownloadTrack(currentTrack);
+  }}
+  onRemoveDownloadCurrent={() => {
+    if (currentTrack) void handleRemoveDownloadTrack(currentTrack.id);
+  }}
+  onOpenAddCurrentToPlaylist={() => {
+    if (currentTrack) handleOpenAddToPlaylist(currentTrack);
+  }}
+  onOpenEq={() => (eqOpen = true)}
+  onOpenArtist={(artistId, artistName) => {
+    nowPlayingOpen = false;
+    void openArtistDetail(artistId, artistName);
+  }}
+  onOpenAlbum={(albumId, albumTitle, artistName) => {
+    nowPlayingOpen = false;
+    void openAlbumDetail(albumId, albumTitle, artistName);
+  }}
+  {nativeBars}
+/>
+
+<CommandPaletteModal
+  open={paletteOpen}
+  commands={paletteCommands}
+  {playlists}
+  {savedAlbums}
+  tracks={paletteTracks}
+  onClose={() => (paletteOpen = false)}
+  onSelect={handlePaletteSelect}
+/>
+
+<ShortcutsModal
+  open={shortcutsOpen}
+  onClose={() => (shortcutsOpen = false)}
+/>
 
 <style>
   .app-shell {

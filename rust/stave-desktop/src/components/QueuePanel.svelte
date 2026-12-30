@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount, tick } from 'svelte';
   import { flip } from 'svelte/animate';
   import { fade } from 'svelte/transition';
   import { formatDuration } from '../lib/audioMath';
@@ -41,9 +42,79 @@
   }: Props = $props();
 
   let brokenCovers: Record<string, boolean> = $state({});
+  let headingEl: HTMLHeadingElement | undefined = $state();
+  let listEl: HTMLOListElement | undefined = $state();
+  let queueAnnouncement = $state('');
   let draggedQueueIndex: number | null = $state(null);
   let dragOverQueueIndex: number | null = $state(null);
   let dragOverEdge: 'top' | 'bottom' = $state('top');
+
+  function announceQueue(message: string): void {
+    queueAnnouncement = '';
+    requestAnimationFrame(() => {
+      queueAnnouncement = message;
+    });
+  }
+
+  onMount(() => {
+    void tick().then(() => headingEl?.focus());
+  });
+
+  let pendingMoveFocus: { stableKey: string; delta: -1 | 1 } | null = null;
+
+  $effect(() => {
+    const items = upcomingItems;
+    const pending = pendingMoveFocus;
+    if (!pending) return;
+    const newPos = items.findIndex((it) => it.stableKey === pending.stableKey);
+    if (newPos < 0) {
+      pendingMoveFocus = null;
+      return;
+    }
+    void tick().then(() => {
+      if (pendingMoveFocus !== pending) return;
+      const rows = listEl?.querySelectorAll<HTMLLIElement>('.queue-row-wrap');
+      const row = rows?.[newPos];
+      if (!row) return;
+      const preferred = row.querySelector<HTMLButtonElement>(
+        pending.delta < 0 ? '[data-move-up]:not(:disabled)' : '[data-move-down]:not(:disabled)',
+      );
+      const fallback = row.querySelector<HTMLButtonElement>(
+        '[data-move-up]:not(:disabled), [data-move-down]:not(:disabled), .queue-play-btn',
+      );
+      (preferred ?? fallback)?.focus();
+      pendingMoveFocus = null;
+    });
+  });
+
+  function handleMoveButton(pos: number, delta: -1 | 1): void {
+    const item = upcomingItems[pos];
+    const targetItem = upcomingItems[pos + delta];
+    if (!item || !targetItem) return;
+    pendingMoveFocus = { stableKey: item.stableKey, delta };
+    onMove(item.queueIndex, targetItem.queueIndex);
+    announceQueue(
+      delta < 0
+        ? t('queue.movedUpAnnouncement', { title: item.track.title })
+        : t('queue.movedDownAnnouncement', { title: item.track.title }),
+    );
+  }
+
+  function handleRemoveButton(pos: number, item: { queueIndex: number; track: Track }): void {
+    // Move focus to a surviving neighbor BEFORE async removal unmounts the clicked button.
+    const rows = listEl?.querySelectorAll<HTMLLIElement>('.queue-row-wrap');
+    const neighborRow = rows?.[pos + 1] ?? rows?.[pos - 1];
+    const nextBtn = neighborRow?.querySelector<HTMLButtonElement>('.remove-btn, .queue-play-btn');
+    (nextBtn ?? headingEl)?.focus();
+    onRemove(item.queueIndex);
+    announceQueue(t('queue.removedAnnouncement', { title: item.track.title }));
+  }
+
+  function handleClearButton(): void {
+    headingEl?.focus();
+    onClearUpcoming();
+    announceQueue(t('queue.clearedAnnouncement'));
+  }
 
   const currentTrack = $derived(
     currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null,
@@ -73,9 +144,10 @@
 </script>
 
 <aside class="queue-panel" aria-label={t('queue.panelAria')}>
+  <p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{queueAnnouncement}</p>
   <header class="queue-header">
     <div class="queue-title-group">
-      <h2 class="queue-heading">{t('queue.title')}</h2>
+      <h2 bind:this={headingEl} class="queue-heading" tabindex="-1">{t('queue.title')}</h2>
       <span class="queue-badge">{upcomingIndices.length}</span>
     </div>
     <div class="queue-header-actions">
@@ -83,7 +155,7 @@
         <button
           type="button"
           class="clear-btn"
-          onclick={onClearUpcoming}
+          onclick={handleClearButton}
           aria-label={t('queue.clearQueue')}
         >
           {t('queue.clearQueue')}
@@ -170,7 +242,7 @@
         {#if upcomingIndices.length === 0}
           <p class="empty-upcoming">{t('queue.emptyUpcoming')}</p>
         {:else}
-          <ol class="upcoming-list">
+          <ol bind:this={listEl} class="upcoming-list">
             {#each upcomingItems as item, pos (item.stableKey)}
               <li
                 animate:flip={{ duration: flipEnabled && !prefersReducedMotion() ? 180 : 0 }}
@@ -255,11 +327,12 @@
                   {#if !shuffleEnabled}
                     <button
                       type="button"
+                      data-move-up
                       class="row-icon-btn"
                       disabled={pos === 0}
                       aria-label={t('queue.moveTrackUpAria', { title: item.track.title })}
                       title={t('queue.moveUp')}
-                      onclick={() => onMove(item.queueIndex, upcomingItems[pos - 1].queueIndex)}
+                      onclick={() => handleMoveButton(pos, -1)}
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="m18 15-6-6-6 6" />
@@ -267,11 +340,12 @@
                     </button>
                     <button
                       type="button"
+                      data-move-down
                       class="row-icon-btn"
                       disabled={pos === upcomingItems.length - 1}
                       aria-label={t('queue.moveTrackDownAria', { title: item.track.title })}
                       title={t('queue.moveDown')}
-                      onclick={() => onMove(item.queueIndex, upcomingItems[pos + 1].queueIndex)}
+                      onclick={() => handleMoveButton(pos, 1)}
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="m6 9 6 6 6-6" />
@@ -283,7 +357,7 @@
                     class="row-icon-btn remove-btn"
                     aria-label={t('queue.removeTrackAria', { title: item.track.title })}
                     title={t('queue.removeFromQueue')}
-                    onclick={() => onRemove(item.queueIndex)}
+                    onclick={() => handleRemoveButton(pos, item)}
                   >
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                       <path d="M18 6 6 18M6 6l12 12" />
@@ -756,5 +830,17 @@
 
   .remove-btn:hover:not(:disabled) {
     color: var(--stave-destructive);
+  }
+
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
   }
 </style>

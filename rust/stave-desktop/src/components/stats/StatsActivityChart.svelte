@@ -21,6 +21,7 @@
 
   let viewMode = $state<'chart' | 'table'>('chart');
   let selectedIdx = $state<number | null>(null);
+  let barRefs: Array<HTMLButtonElement | undefined> = [];
 
   const maxBucketSec = $derived.by(() => {
     let max = 60;
@@ -111,13 +112,20 @@
   );
 
   function handleBarKeydown(ev: KeyboardEvent, idx: number): void {
+    let next = -1;
     if (ev.key === 'ArrowRight') {
-      ev.preventDefault();
-      selectedIdx = Math.min(buckets.length - 1, idx + 1);
+      next = Math.min(buckets.length - 1, idx + 1);
     } else if (ev.key === 'ArrowLeft') {
-      ev.preventDefault();
-      selectedIdx = Math.max(0, idx - 1);
+      next = Math.max(0, idx - 1);
+    } else if (ev.key === 'Home') {
+      next = 0;
+    } else if (ev.key === 'End') {
+      next = buckets.length - 1;
     }
+    if (next < 0) return;
+    ev.preventDefault();
+    selectedIdx = next;
+    barRefs[next]?.focus();
   }
 </script>
 
@@ -188,7 +196,9 @@
           {#each barEntries as entry (entry.bucket.isoDate)}
             <div role="listitem" class="bar-item">
               <button
+                bind:this={barRefs[entry.idx]}
                 type="button"
+                tabindex={entry.idx === effectiveIdx ? 0 : -1}
                 class={['bar-btn', entry.isSelected && 'selected']}
                 aria-label="{entry.label}: {formatListeningTime(entry.bucket.seconds)}, {formatPlayCount(entry.bucket.playCount, locale)}"
                 aria-pressed={entry.isSelected}

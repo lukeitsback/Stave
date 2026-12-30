@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '../lib/i18n/index.svelte';
   import {
     animateDialogClose,
@@ -13,6 +14,8 @@
 
   let { open, onClose }: Props = $props();
   let dialogEl: HTMLDialogElement | undefined = $state();
+  let headingEl: HTMLHeadingElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
 
   const GROUPS = $derived<ReadonlyArray<{ title: string; items: ReadonlyArray<{ keys: string; desc: string }> }>>([
@@ -58,7 +61,11 @@
     const el = dialogEl;
     if (!el) return;
     if (open) {
-      if (!el.open) el.showModal();
+      if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        el.showModal();
+        void tick().then(() => headingEl?.focus());
+      }
       animateDialogOpen(el, 'modal');
     } else if (el.open) {
       cancelDialogAnimation(el);
@@ -112,13 +119,20 @@
   onclose={() => {
     if (dialogEl) cancelDialogAnimation(dialogEl);
     if (open) onClose();
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
   }}
   onpointerdown={handlePointerDown}
   onpointerup={handlePointerUp}
 >
   <div class="dialog-inner">
     <header class="dialog-header">
-      <h2 id="shortcuts-dialog-title" class="dialog-title">{t('shortcuts.title')}</h2>
+      <h2 bind:this={headingEl} id="shortcuts-dialog-title" class="dialog-title" tabindex="-1">{t('shortcuts.title')}</h2>
       <button
         type="button"
         class="icon-btn"

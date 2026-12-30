@@ -57,7 +57,10 @@ export const en = {
   'sidebar.artists': 'Artists',
   'sidebar.downloads': 'Downloads',
   'sidebar.onThisDevice': 'On This Device',
+  'sidebar.shortcuts': 'Shortcuts',
+  'sidebar.shortcutsAria': 'Keyboard shortcuts (?)',
   'sidebar.settings': 'Settings',
+  'app.viewChanged': 'View: {view}',
 
   // PlayerBar
   'player.controlsAria': 'Playback controls',
@@ -224,6 +227,8 @@ export const en = {
   'settings.youtube.disconnect': 'Disconnect',
   'settings.youtube.cookiePlaceholder': 'YouTube Cookie string (required)',
   'settings.youtube.sapisidPlaceholder': 'SAPISID (optional if included in cookie)',
+  'settings.youtube.cookieLabel': 'YouTube Cookie',
+  'settings.youtube.sapisidLabel': 'SAPISID (optional)',
   'settings.youtube.authUserAria': 'authuser index',
   'settings.youtube.saving': 'Saving...',
   'settings.youtube.saveBtn': 'Save credentials to Keyring',
@@ -266,6 +271,11 @@ export const en = {
   'settings.downloads.label': 'Offline downloads',
   'settings.downloads.summary': '{tracks} saved ({size} MiB)',
   'settings.downloads.clearBtn': 'Clear downloads',
+  'settings.downloads.confirmTitle': 'Clear all downloads',
+  'settings.downloads.confirmCopy':
+    'This will permanently delete {tracks} downloaded offline ({size} MiB) from this device.',
+  'settings.downloads.confirmCancelAria': 'Close clear downloads confirmation',
+  'settings.downloads.confirmBtn': 'Clear all',
   'settings.backup.title': 'Backup & Portability',
   'settings.backup.exportZip': 'Export ZIP backup',
   'settings.backup.importing': 'Importing...',
@@ -349,6 +359,13 @@ export const en = {
   'shortcuts.desc.queue': 'Toggle Queue',
   'shortcuts.desc.help': 'Show this guide',
   'shortcuts.desc.close': 'Close dialog / menu',
+  'equalizer.enableAria': 'Enable equalizer',
+  'nowPlaying.speedAria': 'Playback speed',
+  'nowPlaying.sleepTimerAria': 'Sleep timer',
+  'queue.movedUpAnnouncement': '{title} moved up in queue',
+  'queue.movedDownAnnouncement': '{title} moved down in queue',
+  'queue.removedAnnouncement': '{title} removed from queue',
+  'queue.clearedAnnouncement': 'Upcoming queue cleared',
 
   // PlaylistPickerModal
   'playlistPicker.title': 'Add to playlist',

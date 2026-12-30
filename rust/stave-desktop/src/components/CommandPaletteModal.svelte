@@ -32,6 +32,7 @@
   let dialogEl: HTMLDialogElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
   let listEl: HTMLDivElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
   let query = $state('');
   let selectedIndex = $state(0);
@@ -96,6 +97,16 @@
     });
   }
 
+  function closeAndSelect(item: PaletteItem): void {
+    const el = dialogEl;
+    if (el && el.open) {
+      cancelDialogAnimation(el);
+      el.close();
+    }
+    if (open) onClose();
+    void tick().then(() => onSelect(item));
+  }
+
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
@@ -103,6 +114,7 @@
       query = '';
       selectedIndex = 0;
       if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         el.showModal();
       }
       animateDialogOpen(el, 'palette');
@@ -148,12 +160,25 @@
         selectedIndex = (selectedIndex - 1 + items.length) % items.length;
         scrollActiveIntoView();
       }
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      if (items.length > 0) {
+        suppressHover = true;
+        selectedIndex = 0;
+        scrollActiveIntoView();
+      }
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      if (items.length > 0) {
+        suppressHover = true;
+        selectedIndex = items.length - 1;
+        scrollActiveIntoView();
+      }
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const target = items[selectedIndex];
       if (target) {
-        onSelect(target);
-        requestClose();
+        closeAndSelect(target);
       }
     }
   }
@@ -185,6 +210,13 @@
   onclose={() => {
     if (dialogEl) cancelDialogAnimation(dialogEl);
     if (open) onClose();
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
   }}
   onpointerdown={handlePointerDown}
   onpointerup={handlePointerUp}
@@ -199,6 +231,14 @@
         bind:this={inputEl}
         bind:value={query}
         type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls="command-palette-listbox"
+        aria-activedescendant={items.length > 0 && selectedIndex >= 0 && selectedIndex < items.length
+          ? `command-palette-opt-${selectedIndex}`
+          : undefined}
+        aria-label={t('palette.placeholder')}
         class="palette-input"
         placeholder={t('palette.placeholder')}
         onkeydown={handleKeyDown}
@@ -207,6 +247,7 @@
     </div>
 
     <div
+      id="command-palette-listbox"
       bind:this={listEl}
       class="palette-list"
       role="listbox"
@@ -217,10 +258,13 @@
       {:else}
         {#each items as item, idx (item.id)}
           <button
+            id={`command-palette-opt-${idx}`}
             type="button"
             role="option"
+            tabindex="-1"
             aria-selected={idx === selectedIndex}
             class={['palette-item', idx === selectedIndex && 'selected']}
+            onmousedown={(e) => e.preventDefault()}
             onpointermove={() => {
               if (suppressHover) {
                 suppressHover = false;
@@ -231,8 +275,7 @@
               if (!suppressHover) selectedIndex = idx;
             }}
             onclick={() => {
-              onSelect(item);
-              requestClose();
+              closeAndSelect(item);
             }}
           >
             <div class="palette-item-text">

@@ -125,8 +125,11 @@
     <button
       type="button"
       class="topbar-btn"
-      onclick={onRefresh}
-      disabled={loading}
+      onclick={() => {
+        if (!loading) onRefresh();
+      }}
+      aria-disabled={loading}
+      aria-busy={loading}
       aria-label={t('genre.refreshAria')}
     >
       <svg
@@ -572,7 +575,8 @@
     background-color: var(--stave-surface-elevated);
   }
 
-  .topbar-btn:disabled {
+  .topbar-btn:disabled,
+  .topbar-btn[aria-disabled='true'] {
     opacity: 0.6;
     cursor: not-allowed;
   }

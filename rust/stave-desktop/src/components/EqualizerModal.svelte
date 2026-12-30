@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import {
     EQ_LABELS,
     EQ_MAX_GAIN_DB,
@@ -41,6 +42,9 @@
 
   const presetNames = Object.keys(EQ_PRESETS) as EqPresetName[];
   let dialogEl: HTMLDialogElement | undefined = $state();
+  let headingEl: HTMLHeadingElement | undefined = $state();
+  let firstPresetBtn: HTMLButtonElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
 
   function requestClose(): void {
@@ -60,7 +64,15 @@
     if (!el) return;
     if (open) {
       if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         el.showModal();
+        void tick().then(() => {
+          if (eqEnabled && firstPresetBtn && !firstPresetBtn.disabled) {
+            firstPresetBtn.focus();
+          } else {
+            headingEl?.focus();
+          }
+        });
       }
       animateDialogOpen(el, 'modal');
     } else if (el.open) {
@@ -115,6 +127,13 @@
     if (open) {
       onClose();
     }
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
   }
 
   function isPresetActive(name: EqPresetName): boolean {
@@ -147,15 +166,16 @@
   <div class="dialog-inner">
     <header class="dialog-header">
       <div class="header-left">
-        <h2 id="eq-dialog-title" class="dialog-title">{t('equalizer.title')}</h2>
+        <h2 bind:this={headingEl} id="eq-dialog-title" class="dialog-title" tabindex="-1">{t('equalizer.title')}</h2>
         <label class="toggle-label">
           <input
             type="checkbox"
             checked={eqEnabled}
+            aria-label={t('equalizer.enableAria')}
             onchange={(e) =>
               onToggleEnabled((e.currentTarget as HTMLInputElement).checked)}
           />
-          <span>{eqEnabled ? t('equalizer.on') : t('equalizer.bypass')}</span>
+          <span aria-hidden="true">{eqEnabled ? t('equalizer.on') : t('equalizer.bypass')}</span>
         </label>
       </div>
       <button
@@ -171,15 +191,29 @@
     </header>
 
     <div class="presets-row" role="group" aria-label={t('equalizer.presetsAria')}>
-      {#each presetNames as name (name)}
-        <button
-          type="button"
-          class={['preset-chip', isPresetActive(name) && 'active']}
-          aria-pressed={isPresetActive(name)}
-          onclick={() => onApplyPreset(EQ_PRESETS[name])}
-        >
-          {name}
-        </button>
+      {#each presetNames as name, pIdx (name)}
+        {#if pIdx === 0}
+          <button
+            bind:this={firstPresetBtn}
+            type="button"
+            class={['preset-chip', isPresetActive(name) && 'active']}
+            disabled={!eqEnabled}
+            aria-pressed={isPresetActive(name)}
+            onclick={() => onApplyPreset(EQ_PRESETS[name])}
+          >
+            {name}
+          </button>
+        {:else}
+          <button
+            type="button"
+            class={['preset-chip', isPresetActive(name) && 'active']}
+            disabled={!eqEnabled}
+            aria-pressed={isPresetActive(name)}
+            onclick={() => onApplyPreset(EQ_PRESETS[name])}
+          >
+            {name}
+          </button>
+        {/if}
       {/each}
     </div>
 
@@ -218,6 +252,7 @@
           max="9"
           step="0.5"
           value={bassBoostDb}
+          disabled={!eqEnabled}
           oninput={(e) =>
             onBassBoostChange(Number((e.currentTarget as HTMLInputElement).value))}
           aria-valuetext="{formatDb(bassBoostDb)} ({bassBoostPct}%)"
@@ -328,7 +363,7 @@
     cursor: pointer;
   }
 
-  .preset-chip:hover {
+  .preset-chip:hover:not(:disabled) {
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
   }
@@ -337,6 +372,11 @@
     background-color: var(--stave-accent);
     border-color: var(--stave-accent);
     color: var(--stave-on-accent);
+  }
+
+  .preset-chip:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   .bands-section {

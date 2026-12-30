@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '../lib/i18n/index.svelte';
   import {
     animateDialogClose,
@@ -26,6 +27,8 @@
   }: Props = $props();
 
   let dialogEl: HTMLDialogElement | undefined = $state();
+  let newTitleInputEl: HTMLInputElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
   let newTitle = $state('');
   let newDescription = $state('');
@@ -50,11 +53,17 @@
     if (!el) return;
     if (open && track) {
       if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         feedback = null;
         errorMsg = null;
         newTitle = '';
         newDescription = '';
         el.showModal();
+        void tick().then(() => {
+          const firstEnabled = el.querySelector<HTMLButtonElement>('.playlist-item:not(:disabled)');
+          if (firstEnabled) firstEnabled.focus();
+          else newTitleInputEl?.focus();
+        });
       }
       animateDialogOpen(el, 'modal');
     } else if (el.open) {
@@ -109,6 +118,13 @@
     if (open) {
       onClose();
     }
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
   }
 
   function hasTrack(playlist: Playlist, trackId: string): boolean {
@@ -222,6 +238,7 @@
       <label class="field">
         <span class="field-label">{t('playlistPicker.fieldTitle')}</span>
         <input
+          bind:this={newTitleInputEl}
           type="text"
           class="text-input"
           placeholder={t('playlistPicker.titlePlaceholder')}

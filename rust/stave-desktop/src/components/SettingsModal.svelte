@@ -153,11 +153,18 @@
     import.meta.env.DEV || import.meta.env.VITE_STAVE_E2E === '1';
 
   let dialogEl: HTMLDialogElement | undefined = $state();
+  let headingEl: HTMLHeadingElement | undefined = $state();
   let confirmDialogEl: HTMLDialogElement | undefined = $state();
+  let confirmCancelBtnEl: HTMLButtonElement | undefined = $state();
+  let clearDownloadsDialogEl: HTMLDialogElement | undefined = $state();
+  let clearDownloadsCancelBtnEl: HTMLButtonElement | undefined = $state();
   let updatesSectionEl: HTMLElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
   let confirmPointerOutside = false;
+  let clearDownloadsPointerOutside = false;
   let confirmReplaceOpen = $state(false);
+  let confirmClearDownloadsOpen = $state(false);
   let ytCookieInput = $state('');
   let ytSapisidInput = $state('');
   let ytAuthUserInput = $state('0');
@@ -254,6 +261,7 @@
     if (!el) return;
     if (open) {
       if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         el.showModal();
       }
       animateDialogOpen(el, 'modal');
@@ -264,6 +272,14 @@
             block: 'start',
           });
           updatesSectionEl?.focus({ preventScroll: true });
+        });
+      } else {
+        void tick().then(() => {
+          const checkedTheme = el.querySelector<HTMLButtonElement>(
+            '[data-theme-radiogroup] [role="radio"][aria-checked="true"]',
+          );
+          if (checkedTheme) checkedTheme.focus();
+          else headingEl?.focus();
         });
       }
     } else if (el.open) {
@@ -276,7 +292,25 @@
     const el = confirmDialogEl;
     if (!el) return;
     if (confirmReplaceOpen) {
-      if (!el.open) el.showModal();
+      if (!el.open) {
+        el.showModal();
+        void tick().then(() => confirmCancelBtnEl?.focus());
+      }
+      animateDialogOpen(el, 'modal');
+    } else if (el.open) {
+      cancelDialogAnimation(el);
+      el.close();
+    }
+  });
+
+  $effect(() => {
+    const el = clearDownloadsDialogEl;
+    if (!el) return;
+    if (confirmClearDownloadsOpen) {
+      if (!el.open) {
+        el.showModal();
+        void tick().then(() => clearDownloadsCancelBtnEl?.focus());
+      }
       animateDialogOpen(el, 'modal');
     } else if (el.open) {
       cancelDialogAnimation(el);
@@ -370,12 +404,107 @@
   }
 
   function handleDialogClose(): void {
+    if (dialogEl) cancelDialogAnimation(dialogEl);
     if (confirmReplaceOpen) {
       confirmReplaceOpen = false;
+    }
+    if (confirmClearDownloadsOpen) {
+      confirmClearDownloadsOpen = false;
     }
     if (open) {
       onClose();
     }
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
+  }
+
+  function requestClearDownloadsClose(): void {
+    const el = clearDownloadsDialogEl;
+    if (!el || !el.open) {
+      if (confirmClearDownloadsOpen) confirmClearDownloadsOpen = false;
+      return;
+    }
+    animateDialogClose(el, 'modal', () => {
+      if (el.open) el.close();
+      else if (confirmClearDownloadsOpen) confirmClearDownloadsOpen = false;
+    });
+  }
+
+  function handleClearDownloadsPointerDown(event: PointerEvent): void {
+    const el = clearDownloadsDialogEl;
+    if (!el) return;
+    if (event.target !== el) {
+      clearDownloadsPointerOutside = false;
+      return;
+    }
+    clearDownloadsPointerOutside = !isPointInsideRect(
+      el.getBoundingClientRect(),
+      event.clientX,
+      event.clientY,
+    );
+  }
+
+  function handleClearDownloadsPointerUp(event: PointerEvent): void {
+    const el = clearDownloadsDialogEl;
+    if (!el) return;
+    if (
+      clearDownloadsPointerOutside &&
+      event.target === el &&
+      !isPointInsideRect(el.getBoundingClientRect(), event.clientX, event.clientY)
+    ) {
+      requestClearDownloadsClose();
+    }
+    clearDownloadsPointerOutside = false;
+  }
+
+  function handleClearDownloadsCancel(event: Event): void {
+    event.preventDefault();
+    requestClearDownloadsClose();
+  }
+
+  function confirmClearAllDownloads(): void {
+    requestClearDownloadsClose();
+    onClearAllDownloads?.();
+  }
+
+  function handleRadioGroupKeyDown<T extends string>(
+    event: KeyboardEvent,
+    options: ReadonlyArray<{ value: T }>,
+    current: T,
+    onSelect: (next: T) => void,
+  ): void {
+    const idx = options.findIndex((o) => o.value === current);
+    let target = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      target = (idx + 1) % options.length;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      target = (idx - 1 + options.length) % options.length;
+    } else if (event.key === 'Home') {
+      target = 0;
+    } else if (event.key === 'End') {
+      target = options.length - 1;
+    }
+    if (target < 0) return;
+    event.preventDefault();
+    onSelect(options[target].value);
+    const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+    const radios = group?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    radios?.[target]?.focus();
+  }
+
+  function closeAndRun(action: () => void): void {
+    const el = dialogEl;
+    if (el && el.open) {
+      cancelDialogAnimation(el);
+      el.close();
+    }
+    if (open) onClose();
+    void tick().then(action);
   }
 
   function handleImportClick(): void {
@@ -408,7 +537,7 @@
 >
   <div class="dialog-inner">
     <header class="dialog-header">
-      <h2 id="settings-dialog-title" class="dialog-title">{t('settings.title')}</h2>
+      <h2 bind:this={headingEl} id="settings-dialog-title" class="dialog-title" tabindex="-1">{t('settings.title')}</h2>
       <button
         type="button"
         class="icon-btn"
@@ -424,14 +553,22 @@
     <section class="settings-section">
       <h3 class="section-title">{t('settings.appearance.title')}</h3>
       <div class="row-between">
-        <p class="row-label">{t('settings.theme.label')}</p>
-        <div class="segmented" role="group" aria-label={t('settings.theme.aria')}>
+        <p id="settings-theme-label" class="row-label">{t('settings.theme.label')}</p>
+        <div
+          class="segmented"
+          role="radiogroup"
+          data-theme-radiogroup
+          aria-labelledby="settings-theme-label"
+        >
           {#each themeOptions as opt (opt.value)}
             <button
               type="button"
+              role="radio"
+              tabindex={theme === opt.value ? 0 : -1}
               class={['seg-btn', theme === opt.value && 'active']}
-              aria-pressed={theme === opt.value}
+              aria-checked={theme === opt.value}
               onclick={() => onThemeChange(opt.value)}
+              onkeydown={(e) => handleRadioGroupKeyDown(e, themeOptions, theme, onThemeChange)}
             >
               {opt.label}
             </button>
@@ -441,16 +578,19 @@
 
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.language.label')}</p>
+          <p id="settings-language-label" class="row-label">{t('settings.language.label')}</p>
           <p class="section-sub">{t('settings.language.hint')}</p>
         </div>
-        <div class="segmented" role="group" aria-label={t('settings.language.aria')}>
+        <div class="segmented" role="radiogroup" aria-labelledby="settings-language-label">
           {#each languageOptions as opt (opt.value)}
             <button
               type="button"
+              role="radio"
+              tabindex={language === opt.value ? 0 : -1}
               class={['seg-btn', language === opt.value && 'active']}
-              aria-pressed={language === opt.value}
+              aria-checked={language === opt.value}
               onclick={() => onLanguageChange(opt.value)}
+              onkeydown={(e) => handleRadioGroupKeyDown(e, languageOptions, language, onLanguageChange)}
             >
               {opt.label}
             </button>
@@ -463,8 +603,8 @@
       <h3 class="section-title">{t('settings.audio.title')}</h3>
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.loudness.label')}</p>
-          <p class="section-sub">
+          <label for="settings-loudness-toggle" id="settings-loudness-label" class="row-label">{t('settings.loudness.label')}</label>
+          <p id="settings-loudness-desc" class="section-sub">
             {#if loudnessDb !== null && Number.isFinite(loudnessDb)}
               {t('settings.loudness.activeLabel')} <span class="num">{fmtDecimal(loudnessDb, 1)} dB</span> · {t('settings.loudness.appliedGainLabel')}
               <span class="num">{loudnessEnabled ? formatGain(recommendedGainDb) : `${fmtDecimal(0, 1)} dB`}</span>
@@ -475,27 +615,33 @@
         </div>
         <label class="toggle-label">
           <input
+            id="settings-loudness-toggle"
             type="checkbox"
             checked={loudnessEnabled}
+            aria-labelledby="settings-loudness-label"
+            aria-describedby="settings-loudness-desc"
             onchange={(e) =>
               onLoudnessChange((e.currentTarget as HTMLInputElement).checked)}
           />
-          <span>{loudnessEnabled ? t('settings.loudness.on') : t('settings.loudness.off')}</span>
+          <span aria-hidden="true">{loudnessEnabled ? t('settings.loudness.on') : t('settings.loudness.off')}</span>
         </label>
       </div>
 
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.quality.label')}</p>
+          <p id="settings-quality-label" class="row-label">{t('settings.quality.label')}</p>
           <p class="section-sub">{t('settings.quality.sub')}</p>
         </div>
-        <div class="segmented" role="group" aria-label={t('settings.quality.aria')}>
+        <div class="segmented" role="radiogroup" aria-labelledby="settings-quality-label">
           {#each qualityOptions as opt (opt.value)}
             <button
               type="button"
+              role="radio"
+              tabindex={audioQuality === opt.value ? 0 : -1}
               class={['seg-btn', audioQuality === opt.value && 'active']}
-              aria-pressed={audioQuality === opt.value}
+              aria-checked={audioQuality === opt.value}
               onclick={() => onAudioQualityChange(opt.value)}
+              onkeydown={(e) => handleRadioGroupKeyDown(e, qualityOptions, audioQuality as AudioQuality, onAudioQualityChange)}
             >
               {opt.label}
             </button>
@@ -505,17 +651,20 @@
 
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.autoplay.label')}</p>
-          <p class="section-sub">{t('settings.autoplay.sub')}</p>
+          <label for="settings-autoplay-toggle" id="settings-autoplay-label" class="row-label">{t('settings.autoplay.label')}</label>
+          <p id="settings-autoplay-desc" class="section-sub">{t('settings.autoplay.sub')}</p>
         </div>
         <label class="toggle-label">
           <input
+            id="settings-autoplay-toggle"
             type="checkbox"
             checked={autoplayEnabled}
+            aria-labelledby="settings-autoplay-label"
+            aria-describedby="settings-autoplay-desc"
             onchange={(e) =>
               onAutoplayChange((e.currentTarget as HTMLInputElement).checked)}
           />
-          <span>{autoplayEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+          <span aria-hidden="true">{autoplayEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
         </label>
       </div>
     </section>
@@ -524,41 +673,47 @@
       <h3 class="section-title">{t('settings.window.title')}</h3>
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.closeToTray.label')}</p>
-          <p class="section-sub">{t('settings.closeToTray.sub')}</p>
+          <label for="settings-tray-toggle" id="settings-tray-label" class="row-label">{t('settings.closeToTray.label')}</label>
+          <p id="settings-tray-desc" class="section-sub">{t('settings.closeToTray.sub')}</p>
         </div>
         <label class="toggle-label">
           <input
+            id="settings-tray-toggle"
             type="checkbox"
             checked={closeToTray}
+            aria-labelledby="settings-tray-label"
+            aria-describedby="settings-tray-desc"
             onchange={(e) =>
               onCloseToTrayChange((e.currentTarget as HTMLInputElement).checked)}
           />
-          <span>{closeToTray ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+          <span aria-hidden="true">{closeToTray ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
         </label>
       </div>
       {#if onDiscordRpcChange}
         <div class="row-between" style="margin-block-start: 12px;">
           <div>
-            <p class="row-label">{t('settings.discord.label')}</p>
-            <p class="section-sub">{t('settings.discord.sub')}</p>
+            <label for="settings-discord-toggle" id="settings-discord-label" class="row-label">{t('settings.discord.label')}</label>
+            <p id="settings-discord-desc" class="section-sub">{t('settings.discord.sub')}</p>
           </div>
           <label class="toggle-label">
             <input
+              id="settings-discord-toggle"
               type="checkbox"
               checked={discordRpcEnabled}
+              aria-labelledby="settings-discord-label"
+              aria-describedby="settings-discord-desc"
               onchange={(e) =>
                 onDiscordRpcChange((e.currentTarget as HTMLInputElement).checked)}
             />
-            <span>{discordRpcEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+            <span aria-hidden="true">{discordRpcEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
           </label>
         </div>
       {/if}
       {#if onGpuCompositingChange && gpuCompositingStatus}
         <div class="row-between" style="margin-block-start: 12px;">
           <div>
-            <p class="row-label">{t('settings.gpu.label')}</p>
-            <p class="section-sub">
+            <label for="settings-gpu-toggle" id="settings-gpu-label" class="row-label">{t('settings.gpu.label')}</label>
+            <p id="settings-gpu-desc" class="section-sub">
               {#if gpuCompositingStatus.restartRequired}
                 {t('settings.gpu.restartSub', { state: gpuCompositingStatus.activeThisSession ? t('settings.gpu.stateDisabled') : t('settings.gpu.stateEnabled') })}
               {:else}
@@ -568,12 +723,15 @@
           </div>
           <label class="toggle-label">
             <input
+              id="settings-gpu-toggle"
               type="checkbox"
               checked={gpuCompositingStatus.disableGpuCompositing}
+              aria-labelledby="settings-gpu-label"
+              aria-describedby="settings-gpu-desc"
               onchange={(e) =>
                 onGpuCompositingChange((e.currentTarget as HTMLInputElement).checked)}
             />
-            <span>{gpuCompositingStatus.disableGpuCompositing ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+            <span aria-hidden="true">{gpuCompositingStatus.disableGpuCompositing ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
           </label>
         </div>
       {/if}
@@ -610,7 +768,9 @@
           {/if}
         </div>
         <div style="display: flex; flex-direction: column; gap: 8px; margin-block-start: 10px;">
+          <label class="visually-hidden" for="settings-yt-cookie">{t('settings.youtube.cookieLabel')}</label>
           <input
+            id="settings-yt-cookie"
             type="password"
             autocomplete="off"
             class="filter-input"
@@ -618,19 +778,22 @@
             bind:value={ytCookieInput}
           />
           <div style="display: flex; gap: 8px;">
+            <label class="visually-hidden" for="settings-yt-sapisid">{t('settings.youtube.sapisidLabel')}</label>
             <input
+              id="settings-yt-sapisid"
               type="password"
               autocomplete="off"
               class="filter-input"
               placeholder={t('settings.youtube.sapisidPlaceholder')}
               bind:value={ytSapisidInput}
             />
+            <label class="visually-hidden" for="settings-yt-authuser">{t('settings.youtube.authUserAria')}</label>
             <input
+              id="settings-yt-authuser"
               type="text"
               class="filter-input"
               style="max-inline-size: 90px;"
               placeholder="0"
-              aria-label={t('settings.youtube.authUserAria')}
               bind:value={ytAuthUserInput}
             />
           </div>
@@ -692,8 +855,12 @@
             <button
               type="button"
               class="secondary-btn"
-              disabled={updateChecking || updateInstalling}
-              onclick={onCheckUpdate}
+              aria-disabled={updateChecking || updateInstalling}
+              aria-busy={updateChecking}
+              onclick={() => {
+                if (updateChecking || updateInstalling) return;
+                onCheckUpdate();
+              }}
             >
               {updateChecking ? t('settings.updates.checking') : t('settings.updates.checkBtn')}
             </button>
@@ -791,18 +958,19 @@
           <button
             type="button"
             class="secondary-btn"
-            onclick={onRescanLocalFolders}
-            disabled={localScanning || localFolderCount === 0}
+            aria-disabled={localScanning || localFolderCount === 0}
+            aria-busy={localScanning}
+            onclick={() => {
+              if (localScanning || localFolderCount === 0) return;
+              onRescanLocalFolders();
+            }}
           >
             {localScanning ? t('settings.local.scanning') : t('settings.local.rescan')}
           </button>
           <button
             type="button"
             class="secondary-btn"
-            onclick={() => {
-              onManageLocalFolders();
-              dialogEl?.close();
-            }}
+            onclick={() => closeAndRun(onManageLocalFolders)}
           >
             {t('settings.local.manageFolders')}
           </button>
@@ -821,7 +989,7 @@
             type="button"
             class="secondary-btn"
             disabled={downloadedCount === 0}
-            onclick={onClearAllDownloads}
+            onclick={() => (confirmClearDownloadsOpen = true)}
           >
             {t('settings.downloads.clearBtn')}
           </button>
@@ -852,10 +1020,7 @@
           <button
             type="button"
             class="secondary-btn"
-            onclick={() => {
-              onClose();
-              onOpenUrlImport();
-            }}
+            onclick={() => closeAndRun(onOpenUrlImport)}
           >
             {t('settings.backup.importFromUrl')}
           </button>
@@ -941,8 +1106,12 @@
           <button
             type="button"
             class="secondary-btn"
-            onclick={onRefreshDiagnostics}
-            disabled={diagnosticsLoading}
+            aria-disabled={diagnosticsLoading}
+            aria-busy={diagnosticsLoading}
+            onclick={() => {
+              if (diagnosticsLoading) return;
+              onRefreshDiagnostics();
+            }}
           >
             {diagnosticsLoading ? t('common.refreshing') : t('common.refresh')}
           </button>
@@ -1023,11 +1192,56 @@
       {t('settings.backup.confirmCopy')}
     </p>
     <footer class="dialog-footer">
-      <button type="button" class="secondary-btn" onclick={requestConfirmClose}>
+      <button bind:this={confirmCancelBtnEl} type="button" class="secondary-btn" onclick={requestConfirmClose}>
         {t('common.cancel')}
       </button>
       <button type="button" class="destructive-solid-btn" onclick={confirmReplaceBackup}>
         {t('settings.backup.replaceName')}
+      </button>
+    </footer>
+  </div>
+</dialog>
+
+<dialog
+  bind:this={clearDownloadsDialogEl}
+  class="stave-confirm-dialog"
+  role="alertdialog"
+  aria-labelledby="clear-downloads-title"
+  aria-describedby="clear-downloads-copy"
+  oncancel={handleClearDownloadsCancel}
+  onclose={() => {
+    if (clearDownloadsDialogEl) cancelDialogAnimation(clearDownloadsDialogEl);
+    if (confirmClearDownloadsOpen) confirmClearDownloadsOpen = false;
+  }}
+  onpointerdown={handleClearDownloadsPointerDown}
+  onpointerup={handleClearDownloadsPointerUp}
+>
+  <div class="dialog-inner">
+    <header class="dialog-header">
+      <h2 id="clear-downloads-title" class="dialog-title">{t('settings.downloads.confirmTitle')}</h2>
+      <button
+        type="button"
+        class="icon-btn"
+        onclick={requestClearDownloadsClose}
+        aria-label={t('settings.downloads.confirmCancelAria')}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+    <p id="clear-downloads-copy" class="confirm-copy">
+      {t('settings.downloads.confirmCopy', {
+        tracks: t('common.tracks', { count: downloadedCount }),
+        size: fmtDecimal(downloadedBytes / (1024 * 1024), 1),
+      })}
+    </p>
+    <footer class="dialog-footer">
+      <button bind:this={clearDownloadsCancelBtnEl} type="button" class="secondary-btn" onclick={requestClearDownloadsClose}>
+        {t('common.cancel')}
+      </button>
+      <button type="button" class="destructive-solid-btn" onclick={confirmClearAllDownloads}>
+        {t('settings.downloads.confirmBtn')}
       </button>
     </footer>
   </div>
@@ -1272,6 +1486,7 @@
   }
 
   .secondary-btn:disabled,
+  .secondary-btn[aria-disabled='true'],
   .destructive-btn:disabled {
     border-color: var(--stave-disabled-bg);
     background-color: var(--stave-disabled-bg);

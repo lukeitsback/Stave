@@ -56,7 +56,10 @@ export const it = {
   'sidebar.artists': 'Artisti',
   'sidebar.downloads': 'Download',
   'sidebar.onThisDevice': 'Sul dispositivo',
+  'sidebar.shortcuts': 'Scorciatoie',
+  'sidebar.shortcutsAria': 'Scorciatoie da tastiera (?)',
   'sidebar.settings': 'Impostazioni',
+  'app.viewChanged': 'Vista: {view}',
 
   // PlayerBar
   'player.controlsAria': 'Controlli di riproduzione',
@@ -223,6 +226,8 @@ export const it = {
   'settings.youtube.disconnect': 'Disconnetti',
   'settings.youtube.cookiePlaceholder': 'Stringa Cookie YouTube (obbligatoria)',
   'settings.youtube.sapisidPlaceholder': 'SAPISID (opzionale se presente nel cookie)',
+  'settings.youtube.cookieLabel': 'Cookie YouTube',
+  'settings.youtube.sapisidLabel': 'SAPISID (opzionale)',
   'settings.youtube.authUserAria': 'Indice authuser',
   'settings.youtube.saving': 'Salvataggio...',
   'settings.youtube.saveBtn': 'Salva credenziali nel Keyring',
@@ -265,6 +270,11 @@ export const it = {
   'settings.downloads.label': 'Download offline',
   'settings.downloads.summary': '{tracks} salvati ({size} MiB)',
   'settings.downloads.clearBtn': 'Svuota download',
+  'settings.downloads.confirmTitle': 'Svuota tutti i download',
+  'settings.downloads.confirmCopy':
+    'Verranno rimossi definitivamente {tracks} scaricati offline ({size} MiB) dal dispositivo.',
+  'settings.downloads.confirmCancelAria': 'Chiudi conferma svuotamento download',
+  'settings.downloads.confirmBtn': 'Svuota tutto',
   'settings.backup.title': 'Backup & Portabilità',
   'settings.backup.exportZip': 'Esporta backup ZIP',
   'settings.backup.importing': 'Importazione...',
@@ -348,6 +358,13 @@ export const it = {
   'shortcuts.desc.queue': 'Mostra / nascondi Coda',
   'shortcuts.desc.help': 'Mostra questa guida',
   'shortcuts.desc.close': 'Chiudi finestra / menu',
+  'equalizer.enableAria': 'Attiva equalizzatore',
+  'nowPlaying.speedAria': 'Velocità di riproduzione',
+  'nowPlaying.sleepTimerAria': 'Timer di spegnimento',
+  'queue.movedUpAnnouncement': '{title} spostato in alto nella coda',
+  'queue.movedDownAnnouncement': '{title} spostato in basso nella coda',
+  'queue.removedAnnouncement': '{title} rimosso dalla coda',
+  'queue.clearedAnnouncement': 'Brani in coda rimossi',
 
   // PlaylistPickerModal
   'playlistPicker.title': 'Aggiungi a playlist',

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { formatDuration } from '../lib/audioMath';
   import { t } from '../lib/i18n/index.svelte';
   import {
@@ -41,6 +42,9 @@
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let urlInputEl: HTMLInputElement | undefined = $state();
+  let customTitleInputEl: HTMLInputElement | undefined = $state();
+  let openLibraryBtnEl: HTMLButtonElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
 
   let step = $state<'input' | 'preview' | 'done'>('input');
@@ -125,9 +129,10 @@
     if (!el) return;
     if (open) {
       if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         resetState();
         el.showModal();
-        urlInputEl?.focus();
+        void tick().then(() => urlInputEl?.focus());
       }
       animateDialogOpen(el, 'modal');
     } else if (el.open) {
@@ -188,6 +193,13 @@
   function handleDialogClose(): void {
     if (dialogEl) cancelDialogAnimation(dialogEl);
     if (!busy && open) onClose();
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
   }
 
   async function handlePaste(): Promise<void> {
@@ -213,6 +225,7 @@
       preview = res;
       customTitle = res.title;
       step = 'preview';
+      void tick().then(() => customTitleInputEl?.focus());
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : t('urlImport.errorAnalyze');
     } finally {
@@ -229,6 +242,7 @@
       const res = await onImportPreview(preview, finalTitle);
       summary = res;
       step = 'done';
+      void tick().then(() => openLibraryBtnEl?.focus());
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : t('urlImport.errorImport');
     } finally {
@@ -240,6 +254,7 @@
     if (busy) return;
     errorMsg = null;
     step = 'input';
+    void tick().then(() => urlInputEl?.focus());
   }
 
   function handleOpenLibrary(): void {
@@ -354,6 +369,7 @@
           </div>
           <label class="field-label" for="url-import-custom-title">{t('urlImport.customTitleLabel')}</label>
           <input
+            bind:this={customTitleInputEl}
             id="url-import-custom-title"
             type="text"
             class="text-input"
@@ -432,7 +448,7 @@
         <button type="button" class="secondary-btn" onclick={requestClose}>
           {t('common.close')}
         </button>
-        <button type="button" class="primary-btn" onclick={handleOpenLibrary}>
+        <button bind:this={openLibraryBtnEl} type="button" class="primary-btn" onclick={handleOpenLibrary}>
           {t('urlImport.openPlaylist')}
         </button>
       </div>

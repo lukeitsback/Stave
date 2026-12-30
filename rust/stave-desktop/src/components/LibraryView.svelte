@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { flip } from 'svelte/animate';
   import { fade } from 'svelte/transition';
   import { formatDuration } from '../lib/audioMath';
@@ -225,6 +226,7 @@
 
   // Create playlist dialog
   let createDialogEl: HTMLDialogElement | undefined = $state();
+  let createTitleInputEl: HTMLInputElement | undefined = $state();
   let createOpen = $state(false);
   let createTitle = $state('');
   let createDesc = $state('');
@@ -232,6 +234,7 @@
 
   // Rename playlist dialog
   let renameDialogEl: HTMLDialogElement | undefined = $state();
+  let renameTitleInputEl: HTMLInputElement | undefined = $state();
   let renameOpen = $state(false);
   let renameTitle = $state('');
   let renameDesc = $state('');
@@ -239,6 +242,7 @@
 
   // Delete confirm dialog
   let deleteDialogEl: HTMLDialogElement | undefined = $state();
+  let deleteCancelBtnEl: HTMLButtonElement | undefined = $state();
   let deleteOpen = $state(false);
   let deletePointerOutside = false;
 
@@ -342,21 +346,33 @@
   $effect(() => {
     const el = createDialogEl;
     if (!el) return;
-    if (createOpen && !el.open) el.showModal();
+    if (createOpen && !el.open) {
+      el.showModal();
+      void tick().then(() => createTitleInputEl?.focus());
+    }
     if (!createOpen && el.open) el.close();
   });
 
   $effect(() => {
     const el = renameDialogEl;
     if (!el) return;
-    if (renameOpen && !el.open) el.showModal();
+    if (renameOpen && !el.open) {
+      el.showModal();
+      void tick().then(() => {
+        renameTitleInputEl?.focus();
+        renameTitleInputEl?.select();
+      });
+    }
     if (!renameOpen && el.open) el.close();
   });
 
   $effect(() => {
     const el = deleteDialogEl;
     if (!el) return;
-    if (deleteOpen && !el.open) el.showModal();
+    if (deleteOpen && !el.open) {
+      el.showModal();
+      void tick().then(() => deleteCancelBtnEl?.focus());
+    }
     if (!deleteOpen && el.open) el.close();
   });
 
@@ -1504,6 +1520,7 @@
     <label class="field">
       <span class="field-label">{t('playlistPicker.fieldTitle')}</span>
       <input
+        bind:this={createTitleInputEl}
         type="text"
         class="text-input"
         placeholder={t('library.createTitlePlaceholder')}
@@ -1582,6 +1599,7 @@
     <label class="field">
       <span class="field-label">{t('playlistPicker.fieldTitle')}</span>
       <input
+        bind:this={renameTitleInputEl}
         type="text"
         class="text-input"
         bind:value={renameTitle}
@@ -1662,6 +1680,7 @@
     </p>
     <footer class="dialog-footer">
       <button
+        bind:this={deleteCancelBtnEl}
         type="button"
         class="secondary-btn"
         disabled={busy}
