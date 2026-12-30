@@ -549,8 +549,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
+    min-inline-size: 0;
     gap: var(--stave-space-3);
     padding: var(--stave-space-4) var(--stave-space-6) var(--stave-space-2);
+    max-inline-size: 1440px;
+    inline-size: 100%;
+    margin-inline: auto;
     flex-shrink: 0;
   }
 
@@ -601,6 +606,12 @@
     gap: var(--stave-space-6);
   }
 
+  .genre-content > :global(*) {
+    max-inline-size: 1440px;
+    inline-size: 100%;
+    margin-inline: auto;
+  }
+
   .status-banner {
     display: flex;
     align-items: center;
@@ -649,8 +660,9 @@
   }
 
   .hero-art {
-    inline-size: 192px;
-    block-size: 192px;
+    inline-size: min(192px, 100%);
+    aspect-ratio: 1;
+    block-size: auto;
     border-radius: var(--stave-radius-hero);
     overflow: hidden;
     background-color: var(--stave-surface-elevated);
@@ -685,7 +697,7 @@
     flex-direction: column;
     gap: var(--stave-space-2);
     min-inline-size: 0;
-    flex: 1;
+    flex: 1 1 220px;
   }
 
   .hero-kind {

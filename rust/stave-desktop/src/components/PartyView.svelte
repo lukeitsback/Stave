@@ -322,6 +322,13 @@
     padding: var(--stave-space-6);
     overflow-y: auto;
     min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  .party-view > :global(*) {
+    max-inline-size: 1440px;
+    inline-size: 100%;
+    margin-inline: auto;
   }
 
   .party-header {
@@ -357,7 +364,7 @@
 
   .lobby-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
     gap: var(--stave-space-4);
   }
 
@@ -523,7 +530,7 @@
     gap: var(--stave-space-4);
   }
 
-  @media (max-width: 900px) {
+  @container view (max-width: 660px) {
     .room-grid {
       grid-template-columns: minmax(0, 1fr);
     }

@@ -404,7 +404,7 @@
     }
   }
 
-  @media (max-width: 960px) {
+  @container view (max-width: 720px) {
     .analytics-grid,
     .rankings-grid,
     .skeleton-grid,

@@ -279,7 +279,7 @@
     color: var(--stave-text-secondary);
   }
 
-  @media (max-width: 720px) {
+  @container view (max-width: 540px) {
     .stats-hero {
       flex-direction: column;
       align-items: flex-start;

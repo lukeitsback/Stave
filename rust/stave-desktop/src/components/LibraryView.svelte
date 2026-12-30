@@ -1716,6 +1716,9 @@
     flex-direction: column;
     gap: var(--stave-space-3);
     padding: var(--stave-space-5) var(--stave-space-6) 0;
+    max-inline-size: 1440px;
+    inline-size: 100%;
+    margin-inline: auto;
     flex-shrink: 0;
   }
 
@@ -1838,6 +1841,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--stave-space-4);
+  }
+
+  .library-content > :global(*) {
+    max-inline-size: 1440px;
+    inline-size: 100%;
+    margin-inline: auto;
   }
 
   .section-toolbar,

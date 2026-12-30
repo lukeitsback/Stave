@@ -1519,6 +1519,13 @@
     font-size: 13px;
   }
 
+  .primary-btn:disabled {
+    border-color: var(--stave-disabled-bg);
+    background-color: var(--stave-disabled-bg);
+    color: var(--stave-disabled-fg);
+    cursor: not-allowed;
+  }
+
   .status-note {
     margin: 0;
     font-size: 12px;

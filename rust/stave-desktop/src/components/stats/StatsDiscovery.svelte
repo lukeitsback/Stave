@@ -222,7 +222,7 @@
     white-space: nowrap;
   }
 
-  @media (max-width: 780px) {
+  @container view (max-width: 560px) {
     .disc-grid {
       grid-template-columns: 1fr;
     }

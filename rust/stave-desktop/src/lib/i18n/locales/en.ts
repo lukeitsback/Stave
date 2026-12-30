@@ -711,6 +711,7 @@ export const en = {
   'urlImport.errorAnalyze': 'Unable to analyze this link.',
   'urlImport.errorImport': 'Unable to import this playlist.',
   'urlImport.errorClipboard': 'Unable to read clipboard.',
+  'urlImport.errorClipboardEmpty': 'Clipboard is empty.',
   'library.savedAlbums': 'Saved Albums',
   'library.noAlbumsTitle': 'No saved albums',
   'library.noAlbumsSub':

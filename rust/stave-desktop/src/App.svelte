@@ -2683,6 +2683,7 @@
         {/if}
       </div>
     {/if}
+    <div class="view-pane">
     {#if activeDetail?.kind === 'genre'}
       <GenreDetailView
         genreId={activeDetail.genreId}
@@ -2998,6 +2999,15 @@
         onRemoveDownload={(trackId) => void handleRemoveDownloadTrack(trackId)}
         onAddToParty={partyAddTrackHandler}
       />
+    {/if}
+    </div>
+
+    {#if lyricsOpen || queueOpen}
+      <div
+        class="rail-overlay-backdrop"
+        aria-hidden="true"
+        onclick={() => closeRightPanel(true)}
+      ></div>
     {/if}
 
     {#if lyricsOpen}
@@ -3367,6 +3377,9 @@
   }
 
   .workspace {
+    position: relative;
+    container-type: inline-size;
+    container-name: workspace;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -3383,7 +3396,46 @@
     grid-template-columns: minmax(0, 1.35fr) minmax(280px, 340px);
   }
 
-  .workspace > :global(*:not(.top-banners)) {
+  .view-pane {
+    container-type: inline-size;
+    container-name: view;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: hidden;
+  }
+
+  .rail-overlay-backdrop {
+    display: none;
+  }
+
+  @media (max-width: 1000px) {
+    .workspace.with-rail {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rail-overlay-backdrop {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      background-color: rgb(0 0 0 / 0.45);
+    }
+
+    .workspace > :global(.queue-panel),
+    .workspace > :global(.lyrics-panel) {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: 0;
+      z-index: 20;
+      inline-size: min(320px, calc(100% - 24px));
+      box-shadow: -8px 0 28px rgb(0 0 0 / 0.35);
+    }
+  }
+
+  .view-pane > :global(*) {
     animation: view-enter var(--stave-dur-fast) var(--stave-ease-out) backwards;
   }
 
@@ -3399,7 +3451,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .workspace > :global(*:not(.top-banners)) {
+    .view-pane > :global(*) {
       animation: none;
     }
   }
@@ -3556,6 +3608,8 @@
   }
 
   .player-slot {
+    container-type: inline-size;
+    container-name: player-slot;
     grid-column: 1 / -1;
     min-inline-size: 0;
     padding: 0 12px 12px 12px;

@@ -299,7 +299,7 @@
     inset-block-end: calc(100% + 8px);
   }
 
-  @media (max-width: 900px) {
+  @container view (max-width: 660px) {
     .kpi-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

@@ -206,7 +206,11 @@
     errorMsg = null;
     try {
       const text = await navigator.clipboard.readText();
-      if (text) urlInput = text.trim();
+      if (text && text.trim().length > 0) {
+        urlInput = text.trim();
+      } else {
+        errorMsg = t('urlImport.errorClipboardEmpty');
+      }
       urlInputEl?.focus();
     } catch {
       errorMsg = t('urlImport.errorClipboard');
@@ -291,6 +295,7 @@
       </button>
     </header>
 
+    <div class="dialog-body">
     {#if errorMsg}
       <p class="error-note" role="alert">{errorMsg}</p>
     {/if}
@@ -302,13 +307,15 @@
         {/each}
       </div>
 
-      <form class="import-form" onsubmit={(e) => void handleAnalyze(e)}>
+      <form id="url-import-analyze-form" class="import-form" onsubmit={(e) => void handleAnalyze(e)}>
         <label class="field-label" for="url-import-input">{t('urlImport.urlLabel')}</label>
         <div class="url-row">
           <input
             bind:this={urlInputEl}
             id="url-import-input"
             type="text"
+            inputmode="url"
+            aria-describedby="url-import-hint"
             class="text-input"
             placeholder={t('urlImport.urlPlaceholder')}
             bind:value={urlInput}
@@ -325,19 +332,7 @@
             {t('urlImport.paste')}
           </button>
         </div>
-        <p class="hint-note">{t('urlImport.publicOnlyNote')}</p>
-        <div class="dialog-actions">
-          <button type="button" class="secondary-btn" onclick={requestClose} disabled={busy}>
-            {t('common.cancel')}
-          </button>
-          <button
-            type="submit"
-            class="primary-btn"
-            disabled={busy || urlInput.trim().length === 0}
-          >
-            {busy ? t('urlImport.analyzing') : t('urlImport.analyze')}
-          </button>
-        </div>
+        <p id="url-import-hint" class="hint-note">{t('urlImport.publicOnlyNote')}</p>
       </form>
     {:else if step === 'preview' && preview}
       <div class="preview-header">
@@ -396,8 +391,8 @@
               <li class="preview-row">
                 <span class="row-idx num">{index + 1}</span>
                 <span class="row-copy">
-                  <span class="row-title">{track.title}</span>
-                  <span class="row-artist">{track.artist}</span>
+                  <span class="row-title" title={track.title}>{track.title}</span>
+                  <span class="row-artist" title={track.artist}>{track.artist}</span>
                 </span>
                 <span class="row-dur num">{formatDuration(track.durationSeconds)}</span>
               </li>
@@ -407,22 +402,6 @@
             <p class="more-note num">{t('urlImport.previewMoreTracks', { count: hiddenTrackCount })}</p>
           {/if}
         {/if}
-      </div>
-
-      <div class="dialog-actions">
-        <button type="button" class="secondary-btn" onclick={handleChangeLink} disabled={busy}>
-          {t('urlImport.changeLink')}
-        </button>
-        <button
-          type="button"
-          class="primary-btn"
-          onclick={() => void handleConfirmImport()}
-          disabled={busy ||
-            previewTotalTracks === 0 ||
-            (customTitle.trim().length === 0 && preview.title.trim().length === 0)}
-        >
-          {busy ? t('urlImport.importing') : t('urlImport.importBtn')}
-        </button>
       </div>
     {:else if step === 'done' && summary}
       <div class="done-box" role="status" aria-live="polite">
@@ -444,15 +423,51 @@
           {/if}
         </p>
       </div>
-      <div class="dialog-actions">
-        <button type="button" class="secondary-btn" onclick={requestClose}>
-          {t('common.close')}
-        </button>
-        <button bind:this={openLibraryBtnEl} type="button" class="primary-btn" onclick={handleOpenLibrary}>
-          {t('urlImport.openPlaylist')}
-        </button>
-      </div>
     {/if}
+    </div>
+
+    <footer class="dialog-footer">
+      {#if step === 'input'}
+        <div class="dialog-actions">
+          <button type="button" class="secondary-btn" onclick={requestClose} disabled={busy}>
+            {t('common.cancel')}
+          </button>
+          <button
+            type="submit"
+            form="url-import-analyze-form"
+            class="primary-btn"
+            disabled={busy || urlInput.trim().length === 0}
+          >
+            {busy ? t('urlImport.analyzing') : t('urlImport.analyze')}
+          </button>
+        </div>
+      {:else if step === 'preview' && preview}
+        <div class="dialog-actions">
+          <button type="button" class="secondary-btn" onclick={handleChangeLink} disabled={busy}>
+            {t('urlImport.changeLink')}
+          </button>
+          <button
+            type="button"
+            class="primary-btn"
+            onclick={() => void handleConfirmImport()}
+            disabled={busy ||
+              previewTotalTracks === 0 ||
+              (customTitle.trim().length === 0 && preview.title.trim().length === 0)}
+          >
+            {busy ? t('urlImport.importing') : t('urlImport.importBtn')}
+          </button>
+        </div>
+      {:else if step === 'done' && summary}
+        <div class="dialog-actions">
+          <button type="button" class="secondary-btn" onclick={requestClose}>
+            {t('common.close')}
+          </button>
+          <button bind:this={openLibraryBtnEl} type="button" class="primary-btn" onclick={handleOpenLibrary}>
+            {t('urlImport.openPlaylist')}
+          </button>
+        </div>
+      {/if}
+    </footer>
   </div>
 </dialog>
 
@@ -476,10 +491,8 @@
   .dialog-inner {
     display: flex;
     flex-direction: column;
-    gap: var(--stave-space-4);
-    padding: var(--stave-space-5);
     max-block-size: calc(100dvh - 48px);
-    overflow-y: auto;
+    overflow: hidden;
   }
 
   .dialog-header {
@@ -487,6 +500,26 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--stave-space-3);
+    padding: var(--stave-space-5) var(--stave-space-5) var(--stave-space-3);
+    border-block-end: 0.5px solid var(--stave-hairline);
+    flex-shrink: 0;
+  }
+
+  .dialog-body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--stave-space-4);
+    padding: var(--stave-space-4) var(--stave-space-5);
+  }
+
+  .dialog-footer {
+    flex-shrink: 0;
+    padding: var(--stave-space-3) var(--stave-space-5) var(--stave-space-4);
+    border-block-start: 0.5px solid var(--stave-hairline);
+    background-color: var(--stave-surface);
   }
 
   .header-copy {
@@ -708,8 +741,6 @@
     border: 0.5px solid var(--stave-hairline);
     border-radius: var(--stave-radius-hero);
     background-color: var(--stave-surface-low);
-    max-block-size: 240px;
-    overflow-y: auto;
   }
 
   .preview-row {

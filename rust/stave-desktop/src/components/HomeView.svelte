@@ -632,6 +632,9 @@
     justify-content: space-between;
     gap: var(--stave-space-3);
     padding: var(--stave-space-5) var(--stave-space-6) var(--stave-space-3);
+    max-inline-size: 1440px;
+    inline-size: 100%;
+    margin-inline: auto;
     flex-shrink: 0;
   }
 
@@ -651,6 +654,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--stave-space-6);
+  }
+
+  .home-content > :global(*) {
+    max-inline-size: 1440px;
+    inline-size: 100%;
+    margin-inline: auto;
   }
 
   .local-banner {
@@ -1127,7 +1136,7 @@
     row-gap: 0;
   }
 
-  @media (max-width: 920px) {
+  @container view (max-width: 680px) {
     .chart-grid {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -1263,7 +1272,7 @@
     gap: var(--stave-space-3) var(--stave-space-6);
   }
 
-  @media (max-width: 920px) {
+  @container view (max-width: 680px) {
     .skeleton-track-grid {
       grid-template-columns: minmax(0, 1fr);
     }

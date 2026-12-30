@@ -301,7 +301,7 @@
       <div class="track-quick-actions">
         <button
           type="button"
-          class="ctrl-btn ctrl-btn-sm"
+          class="ctrl-btn ctrl-btn-sm quick-secondary"
           onclick={onStartRadioCurrent}
           aria-label={t('player.startRadioTitle')}
           title={t('player.startRadioTitle')}
@@ -327,7 +327,7 @@
         {#if !currentTrack.id.startsWith('local_') && (onDownloadCurrent || onRemoveDownloadCurrent)}
           <button
             type="button"
-            class={['ctrl-btn ctrl-btn-sm', isCurrentDownloaded && 'liked']}
+            class={['ctrl-btn ctrl-btn-sm quick-secondary', isCurrentDownloaded && 'liked']}
             aria-disabled={isCurrentDownloading}
             aria-busy={isCurrentDownloading}
             aria-pressed={isCurrentDownloaded}
@@ -358,7 +358,7 @@
         {/if}
         <button
           type="button"
-          class="ctrl-btn ctrl-btn-sm"
+          class="ctrl-btn ctrl-btn-sm quick-secondary"
           onclick={onOpenAddCurrentToPlaylist}
           aria-label={t('player.addToPlaylist')}
           title={t('player.addToPlaylist')}
@@ -622,6 +622,7 @@
     grid-template-columns: minmax(180px, 1.05fr) minmax(260px, 1.5fr) auto;
     align-items: center;
     gap: var(--stave-space-4);
+    min-inline-size: 0;
     padding: var(--stave-space-3) var(--stave-space-4);
     border-radius: var(--stave-radius-floating);
     background-color: var(--stave-surface);
@@ -715,28 +716,12 @@
     }
   }
 
-  @media (max-width: 980px) {
-    .player-bar {
-      grid-template-columns: minmax(150px, 1fr) minmax(220px, 1.3fr) auto;
-      gap: var(--stave-space-2);
-      padding: var(--stave-space-2) var(--stave-space-3);
-    }
-
-    .visualizer-slot,
-    .loudness-pill:not(.timer-pill):not(.speed-pill) {
-      display: none;
-    }
-
-    .volume-control {
-      inline-size: 80px;
-    }
-  }
-
   .now-playing {
     display: flex;
     align-items: center;
     gap: var(--stave-space-3);
     min-inline-size: 0;
+    overflow: hidden;
   }
 
   .cover-btn {
@@ -1045,6 +1030,7 @@
     align-items: center;
     gap: var(--stave-space-2);
     justify-self: end;
+    min-inline-size: 0;
   }
 
   .loudness-pill {
@@ -1108,6 +1094,98 @@
     .ctrl-btn,
     .action-btn {
       transition: none;
+    }
+  }
+
+  @container player-slot (min-width: 1200px) {
+    .player-bar {
+      grid-template-columns: minmax(220px, 1fr) minmax(320px, 560px) minmax(220px, 1fr);
+    }
+
+    .seek-row {
+      max-inline-size: 560px;
+    }
+  }
+
+  @container player-slot (max-width: 1180px) {
+    .player-bar {
+      grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.05fr) auto;
+      gap: var(--stave-space-3);
+      padding: var(--stave-space-2) var(--stave-space-3);
+    }
+
+    .now-playing {
+      gap: var(--stave-space-2);
+    }
+
+    .quick-secondary,
+    .visualizer-slot,
+    .loudness-pill:not(.timer-pill):not(.speed-pill) {
+      display: none;
+    }
+
+    .utilities {
+      gap: 4px;
+    }
+
+    .volume-control {
+      inline-size: 76px;
+    }
+  }
+
+  @container player-slot (max-width: 860px) {
+    .player-bar {
+      grid-template-columns: minmax(160px, 1fr) minmax(156px, auto) auto;
+      gap: var(--stave-space-2);
+      padding: var(--stave-space-2) var(--stave-space-3);
+    }
+
+    .now-playing {
+      overflow: hidden;
+    }
+
+    .cover-box {
+      inline-size: 42px;
+      block-size: 42px;
+    }
+
+    .ctrl-btn,
+    .action-btn {
+      inline-size: 28px;
+      block-size: 28px;
+    }
+
+    .transport-buttons {
+      gap: 2px;
+    }
+
+    .volume-slider {
+      display: none;
+    }
+
+    .volume-control {
+      inline-size: auto;
+    }
+
+    .seek-row {
+      grid-template-columns: 30px minmax(88px, 132px) 30px;
+      gap: 4px;
+    }
+
+    .utilities {
+      gap: 2px;
+    }
+
+    .timer-pill,
+    .speed-pill {
+      padding: 2px 6px;
+      font-size: 10px;
+    }
+
+    .timer-pill {
+      max-inline-size: 86px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 </style>

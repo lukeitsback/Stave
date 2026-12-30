@@ -457,7 +457,7 @@
     background-color: var(--stave-accent);
   }
 
-  @media (max-width: 860px) {
+  @container view (max-width: 620px) {
     .ranking-list.is-two-col {
       grid-template-columns: 1fr;
     }

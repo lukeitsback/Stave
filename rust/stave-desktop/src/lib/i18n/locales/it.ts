@@ -712,6 +712,7 @@ export const it = {
   'urlImport.errorAnalyze': 'Impossibile analizzare questo link.',
   'urlImport.errorImport': 'Impossibile importare la playlist.',
   'urlImport.errorClipboard': 'Impossibile leggere gli appunti.',
+  'urlImport.errorClipboardEmpty': 'Gli appunti sono vuoti.',
   'library.savedAlbums': 'Album salvati',
   'library.noAlbumsTitle': 'Nessun album salvato',
   'library.noAlbumsSub':
