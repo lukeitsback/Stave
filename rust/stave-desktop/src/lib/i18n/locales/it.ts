@@ -31,6 +31,7 @@ export const it = {
   'common.parsedItems': { one: '{count} letta', other: '{count} lette' },
   'common.catalogMatched': { one: '{count} catalogo', other: '{count} catalogo' },
   'common.fallbackItems': { one: '{count} fallback', other: '{count} fallback' },
+  'common.notImportedItems': { one: '{count} non importato', other: '{count} non importati' },
   'common.minutes': { one: '{count} minuto', other: '{count} minuti' },
   'common.errorFallback': 'Si è verificato un errore imprevisto.',
 
@@ -55,7 +56,10 @@ export const it = {
   'sidebar.artists': 'Artisti',
   'sidebar.downloads': 'Download',
   'sidebar.onThisDevice': 'Sul dispositivo',
+  'sidebar.shortcuts': 'Scorciatoie',
+  'sidebar.shortcutsAria': 'Scorciatoie da tastiera (?)',
   'sidebar.settings': 'Impostazioni',
+  'app.viewChanged': 'Vista: {view}',
 
   // PlayerBar
   'player.controlsAria': 'Controlli di riproduzione',
@@ -157,7 +161,9 @@ export const it = {
   'trackMenu.moreActionsForAria': 'Altre azioni per {title}',
   'trackMenu.moreActionsTitle': 'Altre azioni',
   'trackMenu.playNext': 'Riproduci dopo',
+  'trackMenu.playNextTrackAria': 'Riproduci dopo {title}',
   'trackMenu.addToQueue': 'Aggiungi alla coda',
+  'trackMenu.addToQueueTrackAria': 'Aggiungi {title} alla coda',
   'trackMenu.startRadio': 'Avvia radio',
   'trackMenu.addToPlaylistEllipsis': 'Aggiungi a playlist...',
   'trackMenu.addToParty': 'Aggiungi al Party',
@@ -222,6 +228,8 @@ export const it = {
   'settings.youtube.disconnect': 'Disconnetti',
   'settings.youtube.cookiePlaceholder': 'Stringa Cookie YouTube (obbligatoria)',
   'settings.youtube.sapisidPlaceholder': 'SAPISID (opzionale se presente nel cookie)',
+  'settings.youtube.cookieLabel': 'Cookie YouTube',
+  'settings.youtube.sapisidLabel': 'SAPISID (opzionale)',
   'settings.youtube.authUserAria': 'Indice authuser',
   'settings.youtube.saving': 'Salvataggio...',
   'settings.youtube.saveBtn': 'Salva credenziali nel Keyring',
@@ -246,6 +254,16 @@ export const it = {
   'settings.updates.bannerText': 'Stave {latest} è disponibile',
   'settings.updates.bannerOpenSettings': 'Dettagli',
   'settings.updates.dismissBannerAria': 'Nascondi avviso aggiornamento',
+  'settings.updates.checkError': 'Impossibile controllare gli aggiornamenti.',
+  'settings.updates.installError': 'Aggiornamento non riuscito.',
+  'settings.updates.bannerErrorText': 'Aggiornamento non riuscito: {error}',
+  'settings.updates.progressAria': 'Avanzamento aggiornamento',
+  'settings.updates.installerLaunched':
+    "Installer avviato. Segui la procedura guidata per completare l'aggiornamento.",
+  'settings.updates.installingShort': 'Installazione...',
+  'settings.updates.manualDownloadHint':
+    'Installazione automatica non disponibile per questa release. Scaricala dalla pagina GitHub Releases.',
+  'settings.updates.openReleaseBtn': 'Apri release',
   'settings.local.title': 'Musica locale',
   'settings.local.onDevice': 'sul dispositivo',
   'settings.local.scanning': 'Scansione...',
@@ -254,6 +272,11 @@ export const it = {
   'settings.downloads.label': 'Download offline',
   'settings.downloads.summary': '{tracks} salvati ({size} MiB)',
   'settings.downloads.clearBtn': 'Svuota download',
+  'settings.downloads.confirmTitle': 'Svuota tutti i download',
+  'settings.downloads.confirmCopy':
+    'Verranno rimossi definitivamente {tracks} scaricati offline ({size} MiB) dal dispositivo.',
+  'settings.downloads.confirmCancelAria': 'Chiudi conferma svuotamento download',
+  'settings.downloads.confirmBtn': 'Svuota tutto',
   'settings.backup.title': 'Backup & Portabilità',
   'settings.backup.exportZip': 'Esporta backup ZIP',
   'settings.backup.importing': 'Importazione...',
@@ -337,6 +360,13 @@ export const it = {
   'shortcuts.desc.queue': 'Mostra / nascondi Coda',
   'shortcuts.desc.help': 'Mostra questa guida',
   'shortcuts.desc.close': 'Chiudi finestra / menu',
+  'equalizer.enableAria': 'Attiva equalizzatore',
+  'nowPlaying.speedAria': 'Velocità di riproduzione',
+  'nowPlaying.sleepTimerAria': 'Timer di spegnimento',
+  'queue.movedUpAnnouncement': '{title} spostato in alto nella coda',
+  'queue.movedDownAnnouncement': '{title} spostato in basso nella coda',
+  'queue.removedAnnouncement': '{title} rimosso dalla coda',
+  'queue.clearedAnnouncement': 'Brani in coda rimossi',
 
   // PlaylistPickerModal
   'playlistPicker.title': 'Aggiungi a playlist',
@@ -557,6 +587,8 @@ export const it = {
   'genre.emptySub': 'Non sono stati trovati brani o playlist per questo genere al momento.',
   'genre.offlineCachedTitle': 'Modalità offline: risultati in cache',
   'genre.offlineCachedSub': 'Rete non disponibile. Riprova per aggiornare il catalogo.',
+  'genre.cachedAt': 'Aggiornato il {time}',
+  'genre.refreshErrorTitle': 'Aggiornamento non riuscito',
   'genre.partialNotice': 'Alcune sezioni non sono al momento disponibili.',
   'genre.playlistsSection': 'Playlist editoriali',
   'genre.tracksSection': 'Brani del genere',
@@ -674,10 +706,15 @@ export const it = {
   'urlImport.successTitle': 'Playlist "{title}" importata',
   'urlImport.successSummary':
     '{total} brani · {matched} catalogo · {fallback} fallback',
+  'urlImport.successSummaryWithSkipped':
+    '{total} brani · {matched} catalogo · {fallback} fallback · {skipped} non importati',
+  'urlImport.emptyPreview':
+    'Nessun brano trovato in questa playlist. Controlla che sia pubblica e contenga almeno un brano.',
   'urlImport.openPlaylist': 'Apri in Libreria',
   'urlImport.errorAnalyze': 'Impossibile analizzare questo link.',
   'urlImport.errorImport': 'Impossibile importare la playlist.',
   'urlImport.errorClipboard': 'Impossibile leggere gli appunti.',
+  'urlImport.errorClipboardEmpty': 'Gli appunti sono vuoti.',
   'library.savedAlbums': 'Album salvati',
   'library.noAlbumsTitle': 'Nessun album salvato',
   'library.noAlbumsSub':

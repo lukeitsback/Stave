@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { formatDuration } from '../lib/audioMath';
   import { t } from '../lib/i18n/index.svelte';
   import { prefersReducedMotion } from '../lib/motion';
@@ -25,11 +25,30 @@
     onClose,
   }: Props = $props();
 
+  let headingEl: HTMLHeadingElement | undefined = $state();
   let scrollContainer: HTMLDivElement | undefined = $state();
   let lineButtons: Array<HTMLButtonElement | undefined> = $state([]);
   let userScrollPaused = $state(false);
+  let keyboardFocusInside = $state(false);
+  let focusedLineIdx = $state(0);
   let resumeTimer: ReturnType<typeof setTimeout> | undefined;
   let lastTrackId: string | null = null;
+
+  const rovingLineIdx = $derived.by(() => {
+    const len = lyrics?.lines.length ?? 0;
+    if (len === 0) return -1;
+    if (keyboardFocusInside) {
+      return Math.min(len - 1, Math.max(0, focusedLineIdx));
+    }
+    if (activeLyricIndex >= 0 && activeLyricIndex < len) {
+      return activeLyricIndex;
+    }
+    return 0;
+  });
+
+  onMount(() => {
+    void tick().then(() => headingEl?.focus());
+  });
 
   function clearResumeTimer(): void {
     if (resumeTimer) {
@@ -51,11 +70,35 @@
   function resumeAutoScroll(): void {
     clearResumeTimer();
     userScrollPaused = false;
+    keyboardFocusInside = false;
     const idx = activeLyricIndex;
     const el = idx >= 0 ? lineButtons[idx] : undefined;
     if (el) {
+      focusedLineIdx = idx;
+      el.focus({ preventScroll: true });
       el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    } else {
+      headingEl?.focus();
     }
+  }
+
+  function handleLineKeyDown(event: KeyboardEvent, idx: number): void {
+    const len = lyrics?.lines.length ?? 0;
+    if (len === 0) return;
+    let next = -1;
+    if (event.key === 'ArrowDown') {
+      next = Math.min(len - 1, idx + 1);
+    } else if (event.key === 'ArrowUp') {
+      next = Math.max(0, idx - 1);
+    } else if (event.key === 'Home') {
+      next = 0;
+    } else if (event.key === 'End') {
+      next = len - 1;
+    }
+    if (next < 0) return;
+    event.preventDefault();
+    focusedLineIdx = next;
+    lineButtons[next]?.focus();
   }
 
   $effect(() => {
@@ -82,7 +125,7 @@
 <aside class="lyrics-panel" aria-label={t('lyrics.panelAria')}>
   <header class="lyrics-header">
     <div class="lyrics-title-group">
-      <h2 class="lyrics-heading">{t('lyrics.title')}</h2>
+      <h2 bind:this={headingEl} class="lyrics-heading" tabindex="-1">{t('lyrics.title')}</h2>
       {#if lyrics && !lyrics.instrumental && lyrics.lines.length > 0}
         <span class="lyrics-badge">
           {lyrics.synced ? t('lyrics.syncedBadge') : t('lyrics.plainBadge')}
@@ -101,14 +144,30 @@
     </button>
   </header>
 
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
     class="lyrics-body"
     role="region"
     aria-label={t('lyrics.scrollableAria')}
+    tabindex={!lyrics?.synced ? 0 : undefined}
     bind:this={scrollContainer}
     onwheel={pauseAutoScroll}
     onpointerdown={pauseAutoScroll}
     ontouchstart={pauseAutoScroll}
+    onfocusin={() => {
+      if (lyrics?.synced) {
+        keyboardFocusInside = true;
+        userScrollPaused = true;
+        clearResumeTimer();
+      }
+    }}
+    onfocusout={(e) => {
+      const next = e.relatedTarget as Node | null;
+      if (!next || !scrollContainer?.contains(next)) {
+        keyboardFocusInside = false;
+        pauseAutoScroll();
+      }
+    }}
   >
     {#if userScrollPaused && lyrics?.synced && activeLyricIndex >= 0}
       <div class="resume-wrap">
@@ -157,12 +216,17 @@
               <button
                 type="button"
                 bind:this={lineButtons[index]}
+                tabindex={index === rovingLineIdx ? 0 : -1}
                 class={[
                   'lyric-line',
                   index === activeLyricIndex && 'active',
                   activeLyricIndex >= 0 && index < activeLyricIndex && 'passed',
                 ]}
                 aria-current={index === activeLyricIndex ? 'true' : undefined}
+                onfocus={() => {
+                  focusedLineIdx = index;
+                }}
+                onkeydown={(e) => handleLineKeyDown(e, index)}
                 onclick={() => onSeek(line.timestampSeconds)}
               >
                 <span class="lyric-text">{line.text || '...'}</span>
@@ -229,9 +293,9 @@
     display: inline-flex;
     align-items: center;
     padding: 2px var(--stave-space-2);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 500;
     color: var(--stave-text-secondary);
     white-space: nowrap;
@@ -239,7 +303,7 @@
 
   .lyrics-badge-lg {
     padding: var(--stave-space-1) var(--stave-space-3);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-primary);
   }
 
@@ -289,7 +353,7 @@
 
   .state-sub {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
@@ -315,12 +379,11 @@
   .resume-btn {
     pointer-events: auto;
     padding: 5px var(--stave-space-3);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-family: var(--stave-font-sans);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     cursor: pointer;
   }
@@ -348,6 +411,8 @@
     letter-spacing: -0.01em;
     text-align: start;
     cursor: pointer;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 38px;
     transition: opacity var(--stave-dur-fast) var(--stave-ease-out), color var(--stave-dur-fast) var(--stave-ease-out), background-color var(--stave-dur-micro) var(--stave-ease-out);
   }
 
@@ -404,12 +469,12 @@
 
   .lyric-ts {
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
     opacity: 0;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--stave-dur-micro) ease-out;
   }
 
   .lyric-line:hover .lyric-ts,
@@ -431,9 +496,11 @@
   .lyric-plain {
     margin: 0;
     padding: 3px var(--stave-space-3);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     line-height: 1.55;
     color: var(--stave-text-primary);
     white-space: pre-wrap;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 24px;
   }
 </style>

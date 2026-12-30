@@ -47,9 +47,18 @@
 
   /* Typography */
   --stave-font-sans: 'Satoshi', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --stave-text-xs: 11px;
+  --stave-text-sm: 12px;
+  --stave-text-base: 13px;
+  --stave-text-md: 14px;
+  --stave-text-lg: 16px;
+  --stave-text-xl: 20px;
+  --stave-text-2xl: 28px;
 
-  /* Rigid 4px spacing scale */
+  /* Rigid 4px spacing scale + codified micro-spacing */
+  --stave-space-0-5: 2px;
   --stave-space-1: 4px;
+  --stave-space-1-5: 6px;
   --stave-space-2: 8px;
   --stave-space-3: 12px;
   --stave-space-4: 16px;
@@ -65,6 +74,15 @@
   --stave-radius-dialog: 20px;
   --stave-radius-sheet: 24px;
   --stave-radius-pill: 9999px;
+
+  /* Elevation shadows, scrims, and artwork foregrounds (CPU-safe for --disable-gpu-compositing) */
+  --stave-shadow-card: light-dark(0 4px 12px rgb(0 0 0 / 0.12), 0 4px 14px rgb(0 0 0 / 0.24));
+  --stave-shadow-raised: light-dark(0 8px 24px rgb(0 0 0 / 0.16), 0 10px 28px rgb(0 0 0 / 0.34));
+  --stave-shadow-modal: light-dark(0 18px 48px rgb(0 0 0 / 0.24), 0 24px 64px rgb(0 0 0 / 0.45));
+  --stave-scrim: rgb(0 0 0 / 0.52);
+  --stave-scrim-strong: rgb(0 0 0 / 0.72);
+  --stave-on-artwork: #ffffff;
+  --stave-on-artwork-muted: rgb(255 255 255 / 0.78);
 
   /* Motion tokens (Obsidian Monolith × Apple Music Editorial) */
   --stave-dur-micro: 110ms;
@@ -95,6 +113,10 @@ body {
   font-family: var(--stave-font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+button {
+  font: inherit;
 }
 
 :focus-visible {
@@ -323,6 +345,13 @@ input[type="range"]::-moz-range-thumb {
     --stave-focus-ring: Highlight;
     --stave-destructive: LinkText;
     --stave-on-destructive: Canvas;
+    --stave-shadow-card: none;
+    --stave-shadow-raised: none;
+    --stave-shadow-modal: none;
+    --stave-scrim: Canvas;
+    --stave-scrim-strong: Canvas;
+    --stave-on-artwork: CanvasText;
+    --stave-on-artwork-muted: CanvasText;
   }
 
   dialog:modal {

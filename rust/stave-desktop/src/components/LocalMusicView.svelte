@@ -180,8 +180,9 @@
           <button
             type="button"
             class="track-play-trigger"
+            tabindex="-1"
+            aria-hidden="true"
             onclick={() => onPlayTrack(entry.track, localQueue)}
-            aria-label={t('queue.playTrackAria', { title: entry.track.title, artist: entry.track.artist })}
           >
             <span class="track-index" aria-hidden="true">
               {index + 1}
@@ -213,6 +214,7 @@
             <button
               type="button"
               class="track-title-btn"
+              aria-label={t('queue.playTrackAria', { title: entry.track.title, artist: entry.track.artist })}
               onclick={() => onPlayTrack(entry.track, localQueue)}
             >
               {entry.track.title}
@@ -283,7 +285,7 @@
   .toolbar-info {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .sub-heading {
@@ -295,7 +297,7 @@
 
   .sub-meta {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -310,8 +312,7 @@
   .remove-btn {
     padding: 7px var(--stave-space-4);
     border-radius: var(--stave-radius-pill);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -336,7 +337,7 @@
     border: 0.5px solid var(--stave-hairline-strong);
     background: transparent;
     color: var(--stave-text-primary);
-    transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out, border-color var(--stave-dur-fast) ease-out, color var(--stave-dur-fast) ease-out;
   }
 
   .secondary-btn:hover:not(:disabled) {
@@ -353,7 +354,7 @@
     padding: var(--stave-space-2) var(--stave-space-3);
     border: 1px solid var(--stave-destructive);
     border-radius: var(--stave-radius-card);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-destructive);
     background-color: var(--stave-surface);
@@ -363,12 +364,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: var(--stave-space-2) var(--stave-space-3);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-primary);
   }
 
@@ -422,11 +423,11 @@
     flex-direction: column;
     min-inline-size: 0;
     flex: 1;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .folder-path {
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     color: var(--stave-text-hero);
     overflow: hidden;
@@ -435,7 +436,7 @@
   }
 
   .folder-sub {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     color: var(--stave-text-secondary);
     font-variant-numeric: tabular-nums;
   }
@@ -463,10 +464,10 @@
     align-items: center;
     gap: var(--stave-space-3);
     padding: 7px 10px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     border-block-end: 0.5px solid var(--stave-hairline);
     min-inline-size: 0;
-    transition: background-color 120ms ease-out;
+    transition: background-color var(--stave-dur-micro) ease-out;
     content-visibility: auto;
     contain-intrinsic-size: auto 56px;
   }
@@ -503,8 +504,7 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-primary);
-    font-family: var(--stave-font-sans);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     text-align: start;
     overflow: hidden;
@@ -524,7 +524,7 @@
     gap: 5px;
     max-inline-size: 100%;
     min-inline-size: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -533,8 +533,7 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     text-align: start;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -556,7 +555,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
@@ -588,10 +587,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: rgb(0 0 0 / 0.52);
-    color: #ffffff;
+    background-color: var(--stave-scrim);
+    color: var(--stave-on-artwork);
     opacity: 0;
-    transition: opacity 120ms ease-out;
+    transition: opacity var(--stave-dur-micro) ease-out;
   }
 
   .track-row-wrap:hover .thumb-play-overlay,
@@ -619,7 +618,7 @@
     flex-direction: column;
     align-items: flex-start;
     min-inline-size: 0;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .track-row-wrap.active .track-title-btn {
@@ -629,9 +628,9 @@
 
   .rg-badge {
     padding: 2px var(--stave-space-2);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
@@ -639,7 +638,7 @@
   }
 
   .track-duration {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
@@ -654,7 +653,7 @@
     text-align: center;
     gap: var(--stave-space-2);
     padding: var(--stave-space-6);
-    border: 1px solid var(--stave-hairline);
+    border: 0.5px solid var(--stave-hairline);
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface-low);
   }
@@ -669,11 +668,20 @@
   .empty-sub {
     margin: 0;
     max-inline-size: 420px;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
   .num {
     font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .track-row-wrap,
+    .thumb-play-overlay,
+    button {
+      transition: none;
+      animation: none;
+    }
   }
 </style>

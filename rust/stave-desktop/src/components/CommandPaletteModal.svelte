@@ -31,9 +31,12 @@
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let inputEl: HTMLInputElement | undefined = $state();
+  let listEl: HTMLDivElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
   let query = $state('');
   let selectedIndex = $state(0);
+  let suppressHover = false;
 
   function isPointInsideRect(rect: DOMRect, x: number, y: number): boolean {
     return (
@@ -94,6 +97,16 @@
     });
   }
 
+  function closeAndSelect(item: PaletteItem): void {
+    const el = dialogEl;
+    if (el && el.open) {
+      cancelDialogAnimation(el);
+      el.close();
+    }
+    if (open) onClose();
+    void tick().then(() => onSelect(item));
+  }
+
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
@@ -101,6 +114,7 @@
       query = '';
       selectedIndex = 0;
       if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         el.showModal();
       }
       animateDialogOpen(el, 'palette');
@@ -112,24 +126,59 @@
   });
 
   $effect(() => {
+    void query;
+    selectedIndex = 0;
+    suppressHover = true;
+    if (listEl) listEl.scrollTop = 0;
+  });
+
+  $effect(() => {
     if (selectedIndex >= items.length) {
       selectedIndex = Math.max(0, items.length - 1);
     }
   });
 
+  function scrollActiveIntoView(): void {
+    void tick().then(() => {
+      const activeEl = listEl?.querySelector<HTMLElement>('[aria-selected="true"]');
+      activeEl?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   function handleKeyDown(event: KeyboardEvent): void {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      if (items.length > 0) selectedIndex = (selectedIndex + 1) % items.length;
+      if (items.length > 0) {
+        suppressHover = true;
+        selectedIndex = (selectedIndex + 1) % items.length;
+        scrollActiveIntoView();
+      }
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      if (items.length > 0) selectedIndex = (selectedIndex - 1 + items.length) % items.length;
+      if (items.length > 0) {
+        suppressHover = true;
+        selectedIndex = (selectedIndex - 1 + items.length) % items.length;
+        scrollActiveIntoView();
+      }
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      if (items.length > 0) {
+        suppressHover = true;
+        selectedIndex = 0;
+        scrollActiveIntoView();
+      }
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      if (items.length > 0) {
+        suppressHover = true;
+        selectedIndex = items.length - 1;
+        scrollActiveIntoView();
+      }
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const target = items[selectedIndex];
       if (target) {
-        onSelect(target);
-        requestClose();
+        closeAndSelect(target);
       }
     }
   }
@@ -161,6 +210,13 @@
   onclose={() => {
     if (dialogEl) cancelDialogAnimation(dialogEl);
     if (open) onClose();
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
   }}
   onpointerdown={handlePointerDown}
   onpointerup={handlePointerUp}
@@ -175,6 +231,14 @@
         bind:this={inputEl}
         bind:value={query}
         type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls="command-palette-listbox"
+        aria-activedescendant={items.length > 0 && selectedIndex >= 0 && selectedIndex < items.length
+          ? `command-palette-opt-${selectedIndex}`
+          : undefined}
+        aria-label={t('palette.placeholder')}
         class="palette-input"
         placeholder={t('palette.placeholder')}
         onkeydown={handleKeyDown}
@@ -182,20 +246,36 @@
       <kbd class="kbd-hint">ESC</kbd>
     </div>
 
-    <div class="palette-list" role="listbox" aria-label={t('palette.resultsAria')}>
+    <div
+      id="command-palette-listbox"
+      bind:this={listEl}
+      class="palette-list"
+      role="listbox"
+      aria-label={t('palette.resultsAria')}
+    >
       {#if items.length === 0}
         <p class="palette-empty">{t('palette.empty')}</p>
       {:else}
         {#each items as item, idx (item.id)}
           <button
+            id={`command-palette-opt-${idx}`}
             type="button"
             role="option"
+            tabindex="-1"
             aria-selected={idx === selectedIndex}
             class={['palette-item', idx === selectedIndex && 'selected']}
-            onmouseenter={() => (selectedIndex = idx)}
+            onmousedown={(e) => e.preventDefault()}
+            onpointermove={() => {
+              if (suppressHover) {
+                suppressHover = false;
+                selectedIndex = idx;
+              }
+            }}
+            onmouseenter={() => {
+              if (!suppressHover) selectedIndex = idx;
+            }}
             onclick={() => {
-              onSelect(item);
-              requestClose();
+              closeAndSelect(item);
             }}
           >
             <div class="palette-item-text">
@@ -220,7 +300,7 @@
   }
 
   .palette-dialog::backdrop {
-    background: rgb(0 0 0 / 0.68);
+    background: var(--stave-scrim-strong);
   }
 
   .palette-card {
@@ -228,7 +308,7 @@
     border: 0.5px solid var(--stave-hairline-strong);
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+    box-shadow: var(--stave-shadow-modal);
   }
 
   .palette-input-row {
@@ -255,7 +335,7 @@
   }
 
   .kbd-hint {
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     padding: 2px 6px;
     border-radius: 6px;
@@ -269,7 +349,7 @@
     padding: 6px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .palette-empty {
@@ -277,7 +357,7 @@
     padding: 20px;
     text-align: center;
     color: var(--stave-text-secondary);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .palette-item {
@@ -306,7 +386,7 @@
   }
 
   .palette-item-title {
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -314,7 +394,7 @@
   }
 
   .palette-item-sub {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -322,7 +402,7 @@
   }
 
   .palette-kind {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     color: var(--stave-text-tertiary);
     flex-shrink: 0;

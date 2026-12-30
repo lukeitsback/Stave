@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t } from '../lib/i18n/index.svelte';
   import {
     animateDialogClose,
@@ -13,6 +14,8 @@
 
   let { open, onClose }: Props = $props();
   let dialogEl: HTMLDialogElement | undefined = $state();
+  let headingEl: HTMLHeadingElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
 
   const GROUPS = $derived<ReadonlyArray<{ title: string; items: ReadonlyArray<{ keys: string; desc: string }> }>>([
@@ -58,7 +61,11 @@
     const el = dialogEl;
     if (!el) return;
     if (open) {
-      if (!el.open) el.showModal();
+      if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        el.showModal();
+        void tick().then(() => headingEl?.focus());
+      }
       animateDialogOpen(el, 'modal');
     } else if (el.open) {
       cancelDialogAnimation(el);
@@ -112,13 +119,20 @@
   onclose={() => {
     if (dialogEl) cancelDialogAnimation(dialogEl);
     if (open) onClose();
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
   }}
   onpointerdown={handlePointerDown}
   onpointerup={handlePointerUp}
 >
   <div class="dialog-inner">
     <header class="dialog-header">
-      <h2 id="shortcuts-dialog-title" class="dialog-title">{t('shortcuts.title')}</h2>
+      <h2 bind:this={headingEl} id="shortcuts-dialog-title" class="dialog-title" tabindex="-1">{t('shortcuts.title')}</h2>
       <button
         type="button"
         class="icon-btn"
@@ -158,7 +172,7 @@
     inline-size: min(520px, calc(100vw - 32px));
     max-block-size: calc(100dvh - 48px);
     padding: 0;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
@@ -222,7 +236,7 @@
 
   .group-title {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -233,7 +247,7 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
   }
 
   .shortcut-row {
@@ -242,7 +256,7 @@
     justify-content: space-between;
     gap: var(--stave-space-3);
     padding: 6px 10px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     background-color: var(--stave-surface-low);
     border: 0.5px solid var(--stave-hairline);
   }
@@ -259,13 +273,13 @@
     background-color: var(--stave-surface);
     color: var(--stave-text-hero);
     font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, monospace;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
   }
 
   .shortcut-row dd {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
     text-align: end;
   }
@@ -274,7 +288,7 @@
     display: flex;
     justify-content: flex-end;
     padding-block-start: var(--stave-space-2);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .primary-btn {
@@ -283,8 +297,7 @@
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     cursor: pointer;
   }

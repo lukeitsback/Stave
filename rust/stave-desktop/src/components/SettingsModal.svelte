@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { decodeRustMessage } from '../lib/i18n/decodeRustMessage';
   import { fmtDecimal, t, type LocalePreference } from '../lib/i18n/index.svelte';
   import {
     animateDialogClose,
     animateDialogOpen,
     cancelDialogAnimation,
+    prefersReducedMotion,
   } from '../lib/motion';
   import type { ThemePreference } from '../lib/theme';
   import type {
@@ -21,6 +23,7 @@
 
   interface Props {
     open: boolean;
+    initialSection?: 'updates' | null;
     theme: ThemePreference;
     language: LocalePreference;
     loudnessEnabled: boolean;
@@ -36,7 +39,9 @@
     updateChecking?: boolean;
     updateInstalling?: boolean;
     updateProgress?: DesktopUpdateProgress | null;
+    updateCheckError?: string | null;
     updateInstallError?: string | null;
+    updateInstallStatus?: string | null;
     localFolderCount: number;
     localTrackCount: number;
     localScanning: boolean;
@@ -82,6 +87,7 @@
 
   let {
     open,
+    initialSection = null,
     theme,
     language,
     loudnessEnabled,
@@ -97,7 +103,9 @@
     updateChecking = false,
     updateInstalling = false,
     updateProgress = null,
+    updateCheckError = null,
     updateInstallError = null,
+    updateInstallStatus = null,
     localFolderCount,
     localTrackCount,
     localScanning,
@@ -145,10 +153,18 @@
     import.meta.env.DEV || import.meta.env.VITE_STAVE_E2E === '1';
 
   let dialogEl: HTMLDialogElement | undefined = $state();
+  let headingEl: HTMLHeadingElement | undefined = $state();
   let confirmDialogEl: HTMLDialogElement | undefined = $state();
+  let confirmCancelBtnEl: HTMLButtonElement | undefined = $state();
+  let clearDownloadsDialogEl: HTMLDialogElement | undefined = $state();
+  let clearDownloadsCancelBtnEl: HTMLButtonElement | undefined = $state();
+  let updatesSectionEl: HTMLElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
   let confirmPointerOutside = false;
+  let clearDownloadsPointerOutside = false;
   let confirmReplaceOpen = $state(false);
+  let confirmClearDownloadsOpen = $state(false);
   let ytCookieInput = $state('');
   let ytSapisidInput = $state('');
   let ytAuthUserInput = $state('0');
@@ -186,14 +202,86 @@
     { value: 'medium', label: t('settings.quality.medium') },
   ]);
 
+  const canInstallInApp = $derived(
+    Boolean(
+      updateInfo?.updateAvailable &&
+        updateInfo.downloadUrl &&
+        updateInfo.expectedSha256 &&
+        onInstallUpdate,
+    ),
+  );
+
+  const releaseLinkUrl = $derived.by(() => {
+    const raw =
+      updateInfo?.releaseUrl?.trim() || updateInfo?.downloadUrl?.trim() || '';
+    return /^https?:\/\//i.test(raw) ? raw : null;
+  });
+
+  const updateProgressPercent = $derived.by(() => {
+    if (!updateInstalling) return null;
+    if (
+      updateProgress?.phase === 'verifying' ||
+      updateProgress?.phase === 'launching'
+    ) {
+      return 100;
+    }
+    const pct = updateProgress?.percent;
+    return pct != null && Number.isFinite(pct)
+      ? Math.max(0, Math.min(100, Math.round(pct)))
+      : null;
+  });
+
+  const updateProgressText = $derived.by(() => {
+    if (!updateInstalling) return '';
+    if (updateProgress?.phase === 'verifying') {
+      return t('settings.updates.verifying');
+    }
+    if (updateProgress?.phase === 'launching') {
+      return t('settings.updates.launching');
+    }
+    if (updateProgressPercent != null) {
+      return t('settings.updates.downloadingPct', { pct: updateProgressPercent });
+    }
+    return t('settings.updates.downloading');
+  });
+
+  const updatePhaseAnnouncement = $derived.by(() => {
+    if (!updateInstalling) return '';
+    if (updateProgress?.phase === 'verifying') {
+      return t('settings.updates.verifying');
+    }
+    if (updateProgress?.phase === 'launching') {
+      return t('settings.updates.launching');
+    }
+    return t('settings.updates.downloading');
+  });
+
   $effect(() => {
     const el = dialogEl;
     if (!el) return;
     if (open) {
       if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         el.showModal();
       }
       animateDialogOpen(el, 'modal');
+      if (initialSection === 'updates') {
+        void tick().then(() => {
+          updatesSectionEl?.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            block: 'start',
+          });
+          updatesSectionEl?.focus({ preventScroll: true });
+        });
+      } else {
+        void tick().then(() => {
+          const checkedTheme = el.querySelector<HTMLButtonElement>(
+            '[data-theme-radiogroup] [role="radio"][aria-checked="true"]',
+          );
+          if (checkedTheme) checkedTheme.focus();
+          else headingEl?.focus();
+        });
+      }
     } else if (el.open) {
       cancelDialogAnimation(el);
       el.close();
@@ -204,7 +292,25 @@
     const el = confirmDialogEl;
     if (!el) return;
     if (confirmReplaceOpen) {
-      if (!el.open) el.showModal();
+      if (!el.open) {
+        el.showModal();
+        void tick().then(() => confirmCancelBtnEl?.focus());
+      }
+      animateDialogOpen(el, 'modal');
+    } else if (el.open) {
+      cancelDialogAnimation(el);
+      el.close();
+    }
+  });
+
+  $effect(() => {
+    const el = clearDownloadsDialogEl;
+    if (!el) return;
+    if (confirmClearDownloadsOpen) {
+      if (!el.open) {
+        el.showModal();
+        void tick().then(() => clearDownloadsCancelBtnEl?.focus());
+      }
       animateDialogOpen(el, 'modal');
     } else if (el.open) {
       cancelDialogAnimation(el);
@@ -298,12 +404,107 @@
   }
 
   function handleDialogClose(): void {
+    if (dialogEl) cancelDialogAnimation(dialogEl);
     if (confirmReplaceOpen) {
       confirmReplaceOpen = false;
+    }
+    if (confirmClearDownloadsOpen) {
+      confirmClearDownloadsOpen = false;
     }
     if (open) {
       onClose();
     }
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
+  }
+
+  function requestClearDownloadsClose(): void {
+    const el = clearDownloadsDialogEl;
+    if (!el || !el.open) {
+      if (confirmClearDownloadsOpen) confirmClearDownloadsOpen = false;
+      return;
+    }
+    animateDialogClose(el, 'modal', () => {
+      if (el.open) el.close();
+      else if (confirmClearDownloadsOpen) confirmClearDownloadsOpen = false;
+    });
+  }
+
+  function handleClearDownloadsPointerDown(event: PointerEvent): void {
+    const el = clearDownloadsDialogEl;
+    if (!el) return;
+    if (event.target !== el) {
+      clearDownloadsPointerOutside = false;
+      return;
+    }
+    clearDownloadsPointerOutside = !isPointInsideRect(
+      el.getBoundingClientRect(),
+      event.clientX,
+      event.clientY,
+    );
+  }
+
+  function handleClearDownloadsPointerUp(event: PointerEvent): void {
+    const el = clearDownloadsDialogEl;
+    if (!el) return;
+    if (
+      clearDownloadsPointerOutside &&
+      event.target === el &&
+      !isPointInsideRect(el.getBoundingClientRect(), event.clientX, event.clientY)
+    ) {
+      requestClearDownloadsClose();
+    }
+    clearDownloadsPointerOutside = false;
+  }
+
+  function handleClearDownloadsCancel(event: Event): void {
+    event.preventDefault();
+    requestClearDownloadsClose();
+  }
+
+  function confirmClearAllDownloads(): void {
+    requestClearDownloadsClose();
+    onClearAllDownloads?.();
+  }
+
+  function handleRadioGroupKeyDown<T extends string>(
+    event: KeyboardEvent,
+    options: ReadonlyArray<{ value: T }>,
+    current: T,
+    onSelect: (next: T) => void,
+  ): void {
+    const idx = options.findIndex((o) => o.value === current);
+    let target = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      target = (idx + 1) % options.length;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      target = (idx - 1 + options.length) % options.length;
+    } else if (event.key === 'Home') {
+      target = 0;
+    } else if (event.key === 'End') {
+      target = options.length - 1;
+    }
+    if (target < 0) return;
+    event.preventDefault();
+    onSelect(options[target].value);
+    const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+    const radios = group?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    radios?.[target]?.focus();
+  }
+
+  function closeAndRun(action: () => void): void {
+    const el = dialogEl;
+    if (el && el.open) {
+      cancelDialogAnimation(el);
+      el.close();
+    }
+    if (open) onClose();
+    void tick().then(action);
   }
 
   function handleImportClick(): void {
@@ -336,7 +537,7 @@
 >
   <div class="dialog-inner">
     <header class="dialog-header">
-      <h2 id="settings-dialog-title" class="dialog-title">{t('settings.title')}</h2>
+      <h2 bind:this={headingEl} id="settings-dialog-title" class="dialog-title" tabindex="-1">{t('settings.title')}</h2>
       <button
         type="button"
         class="icon-btn"
@@ -352,14 +553,22 @@
     <section class="settings-section">
       <h3 class="section-title">{t('settings.appearance.title')}</h3>
       <div class="row-between">
-        <p class="row-label">{t('settings.theme.label')}</p>
-        <div class="segmented" role="group" aria-label={t('settings.theme.aria')}>
+        <p id="settings-theme-label" class="row-label">{t('settings.theme.label')}</p>
+        <div
+          class="segmented"
+          role="radiogroup"
+          data-theme-radiogroup
+          aria-labelledby="settings-theme-label"
+        >
           {#each themeOptions as opt (opt.value)}
             <button
               type="button"
+              role="radio"
+              tabindex={theme === opt.value ? 0 : -1}
               class={['seg-btn', theme === opt.value && 'active']}
-              aria-pressed={theme === opt.value}
+              aria-checked={theme === opt.value}
               onclick={() => onThemeChange(opt.value)}
+              onkeydown={(e) => handleRadioGroupKeyDown(e, themeOptions, theme, onThemeChange)}
             >
               {opt.label}
             </button>
@@ -369,16 +578,19 @@
 
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.language.label')}</p>
+          <p id="settings-language-label" class="row-label">{t('settings.language.label')}</p>
           <p class="section-sub">{t('settings.language.hint')}</p>
         </div>
-        <div class="segmented" role="group" aria-label={t('settings.language.aria')}>
+        <div class="segmented" role="radiogroup" aria-labelledby="settings-language-label">
           {#each languageOptions as opt (opt.value)}
             <button
               type="button"
+              role="radio"
+              tabindex={language === opt.value ? 0 : -1}
               class={['seg-btn', language === opt.value && 'active']}
-              aria-pressed={language === opt.value}
+              aria-checked={language === opt.value}
               onclick={() => onLanguageChange(opt.value)}
+              onkeydown={(e) => handleRadioGroupKeyDown(e, languageOptions, language, onLanguageChange)}
             >
               {opt.label}
             </button>
@@ -391,8 +603,8 @@
       <h3 class="section-title">{t('settings.audio.title')}</h3>
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.loudness.label')}</p>
-          <p class="section-sub">
+          <label for="settings-loudness-toggle" id="settings-loudness-label" class="row-label">{t('settings.loudness.label')}</label>
+          <p id="settings-loudness-desc" class="section-sub">
             {#if loudnessDb !== null && Number.isFinite(loudnessDb)}
               {t('settings.loudness.activeLabel')} <span class="num">{fmtDecimal(loudnessDb, 1)} dB</span> · {t('settings.loudness.appliedGainLabel')}
               <span class="num">{loudnessEnabled ? formatGain(recommendedGainDb) : `${fmtDecimal(0, 1)} dB`}</span>
@@ -403,27 +615,33 @@
         </div>
         <label class="toggle-label">
           <input
+            id="settings-loudness-toggle"
             type="checkbox"
             checked={loudnessEnabled}
+            aria-labelledby="settings-loudness-label"
+            aria-describedby="settings-loudness-desc"
             onchange={(e) =>
               onLoudnessChange((e.currentTarget as HTMLInputElement).checked)}
           />
-          <span>{loudnessEnabled ? t('settings.loudness.on') : t('settings.loudness.off')}</span>
+          <span aria-hidden="true">{loudnessEnabled ? t('settings.loudness.on') : t('settings.loudness.off')}</span>
         </label>
       </div>
 
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.quality.label')}</p>
+          <p id="settings-quality-label" class="row-label">{t('settings.quality.label')}</p>
           <p class="section-sub">{t('settings.quality.sub')}</p>
         </div>
-        <div class="segmented" role="group" aria-label={t('settings.quality.aria')}>
+        <div class="segmented" role="radiogroup" aria-labelledby="settings-quality-label">
           {#each qualityOptions as opt (opt.value)}
             <button
               type="button"
+              role="radio"
+              tabindex={audioQuality === opt.value ? 0 : -1}
               class={['seg-btn', audioQuality === opt.value && 'active']}
-              aria-pressed={audioQuality === opt.value}
+              aria-checked={audioQuality === opt.value}
               onclick={() => onAudioQualityChange(opt.value)}
+              onkeydown={(e) => handleRadioGroupKeyDown(e, qualityOptions, audioQuality as AudioQuality, onAudioQualityChange)}
             >
               {opt.label}
             </button>
@@ -433,17 +651,20 @@
 
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.autoplay.label')}</p>
-          <p class="section-sub">{t('settings.autoplay.sub')}</p>
+          <label for="settings-autoplay-toggle" id="settings-autoplay-label" class="row-label">{t('settings.autoplay.label')}</label>
+          <p id="settings-autoplay-desc" class="section-sub">{t('settings.autoplay.sub')}</p>
         </div>
         <label class="toggle-label">
           <input
+            id="settings-autoplay-toggle"
             type="checkbox"
             checked={autoplayEnabled}
+            aria-labelledby="settings-autoplay-label"
+            aria-describedby="settings-autoplay-desc"
             onchange={(e) =>
               onAutoplayChange((e.currentTarget as HTMLInputElement).checked)}
           />
-          <span>{autoplayEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+          <span aria-hidden="true">{autoplayEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
         </label>
       </div>
     </section>
@@ -452,41 +673,47 @@
       <h3 class="section-title">{t('settings.window.title')}</h3>
       <div class="row-between">
         <div>
-          <p class="row-label">{t('settings.closeToTray.label')}</p>
-          <p class="section-sub">{t('settings.closeToTray.sub')}</p>
+          <label for="settings-tray-toggle" id="settings-tray-label" class="row-label">{t('settings.closeToTray.label')}</label>
+          <p id="settings-tray-desc" class="section-sub">{t('settings.closeToTray.sub')}</p>
         </div>
         <label class="toggle-label">
           <input
+            id="settings-tray-toggle"
             type="checkbox"
             checked={closeToTray}
+            aria-labelledby="settings-tray-label"
+            aria-describedby="settings-tray-desc"
             onchange={(e) =>
               onCloseToTrayChange((e.currentTarget as HTMLInputElement).checked)}
           />
-          <span>{closeToTray ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+          <span aria-hidden="true">{closeToTray ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
         </label>
       </div>
       {#if onDiscordRpcChange}
         <div class="row-between" style="margin-block-start: 12px;">
           <div>
-            <p class="row-label">{t('settings.discord.label')}</p>
-            <p class="section-sub">{t('settings.discord.sub')}</p>
+            <label for="settings-discord-toggle" id="settings-discord-label" class="row-label">{t('settings.discord.label')}</label>
+            <p id="settings-discord-desc" class="section-sub">{t('settings.discord.sub')}</p>
           </div>
           <label class="toggle-label">
             <input
+              id="settings-discord-toggle"
               type="checkbox"
               checked={discordRpcEnabled}
+              aria-labelledby="settings-discord-label"
+              aria-describedby="settings-discord-desc"
               onchange={(e) =>
                 onDiscordRpcChange((e.currentTarget as HTMLInputElement).checked)}
             />
-            <span>{discordRpcEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+            <span aria-hidden="true">{discordRpcEnabled ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
           </label>
         </div>
       {/if}
       {#if onGpuCompositingChange && gpuCompositingStatus}
         <div class="row-between" style="margin-block-start: 12px;">
           <div>
-            <p class="row-label">{t('settings.gpu.label')}</p>
-            <p class="section-sub">
+            <label for="settings-gpu-toggle" id="settings-gpu-label" class="row-label">{t('settings.gpu.label')}</label>
+            <p id="settings-gpu-desc" class="section-sub">
               {#if gpuCompositingStatus.restartRequired}
                 {t('settings.gpu.restartSub', { state: gpuCompositingStatus.activeThisSession ? t('settings.gpu.stateDisabled') : t('settings.gpu.stateEnabled') })}
               {:else}
@@ -496,12 +723,15 @@
           </div>
           <label class="toggle-label">
             <input
+              id="settings-gpu-toggle"
               type="checkbox"
               checked={gpuCompositingStatus.disableGpuCompositing}
+              aria-labelledby="settings-gpu-label"
+              aria-describedby="settings-gpu-desc"
               onchange={(e) =>
                 onGpuCompositingChange((e.currentTarget as HTMLInputElement).checked)}
             />
-            <span>{gpuCompositingStatus.disableGpuCompositing ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
+            <span aria-hidden="true">{gpuCompositingStatus.disableGpuCompositing ? t('settings.toggle.on') : t('settings.toggle.off')}</span>
           </label>
         </div>
       {/if}
@@ -538,7 +768,9 @@
           {/if}
         </div>
         <div style="display: flex; flex-direction: column; gap: 8px; margin-block-start: 10px;">
+          <label class="visually-hidden" for="settings-yt-cookie">{t('settings.youtube.cookieLabel')}</label>
           <input
+            id="settings-yt-cookie"
             type="password"
             autocomplete="off"
             class="filter-input"
@@ -546,19 +778,22 @@
             bind:value={ytCookieInput}
           />
           <div style="display: flex; gap: 8px;">
+            <label class="visually-hidden" for="settings-yt-sapisid">{t('settings.youtube.sapisidLabel')}</label>
             <input
+              id="settings-yt-sapisid"
               type="password"
               autocomplete="off"
               class="filter-input"
               placeholder={t('settings.youtube.sapisidPlaceholder')}
               bind:value={ytSapisidInput}
             />
+            <label class="visually-hidden" for="settings-yt-authuser">{t('settings.youtube.authUserAria')}</label>
             <input
+              id="settings-yt-authuser"
               type="text"
               class="filter-input"
               style="max-inline-size: 90px;"
               placeholder="0"
-              aria-label={t('settings.youtube.authUserAria')}
               bind:value={ytAuthUserInput}
             />
           </div>
@@ -593,7 +828,12 @@
     {/if}
 
     {#if onCheckUpdate}
-      <section class="settings-section">
+      <section
+        id="settings-updates-section"
+        bind:this={updatesSectionEl}
+        class="settings-section"
+        tabindex="-1"
+      >
         <div class="row-between">
           <div>
             <h3 class="section-title">{t('settings.updates.title')}</h3>
@@ -615,54 +855,79 @@
             <button
               type="button"
               class="secondary-btn"
-              disabled={updateChecking || updateInstalling}
-              onclick={onCheckUpdate}
+              aria-disabled={updateChecking || updateInstalling}
+              aria-busy={updateChecking}
+              onclick={() => {
+                if (updateChecking || updateInstalling) return;
+                onCheckUpdate();
+              }}
             >
               {updateChecking ? t('settings.updates.checking') : t('settings.updates.checkBtn')}
             </button>
-            {#if updateInfo?.updateAvailable && updateInfo.downloadUrl && updateInfo.expectedSha256 && onInstallUpdate}
+            {#if canInstallInApp && onInstallUpdate}
               <button
                 type="button"
                 class="primary-btn"
                 disabled={updateInstalling || updateChecking}
                 onclick={onInstallUpdate}
               >
-                {updateInstalling
-                  ? updateProgress?.phase === 'verifying'
-                    ? t('settings.updates.verifying')
-                    : updateProgress?.phase === 'launching'
-                      ? t('settings.updates.launching')
-                      : updateProgress?.percent != null
-                        ? t('settings.updates.downloadingPct', { pct: updateProgress.percent })
-                        : t('settings.updates.downloading')
-                  : t('settings.updates.installBtn')}
+                {updateInstalling ? t('settings.updates.installingShort') : t('settings.updates.installBtn')}
               </button>
+            {:else if updateInfo?.updateAvailable && releaseLinkUrl}
+              <a
+                href={releaseLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="primary-btn release-link"
+              >
+                {t('settings.updates.openReleaseBtn')}
+              </a>
             {/if}
           </div>
         </div>
+        {#if updateInfo?.updateAvailable && !canInstallInApp && releaseLinkUrl && !updateInstalling}
+          <p class="section-sub">{t('settings.updates.manualDownloadHint')}</p>
+        {/if}
         {#if updateInstalling}
-          <div class="update-progress-wrap" role="status" aria-live="polite">
-            <div class="update-progress-track">
+          <div class="update-progress-wrap">
+            <div
+              class="update-progress-track"
+              role="progressbar"
+              aria-label={t('settings.updates.progressAria')}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={updateProgressPercent ?? undefined}
+              aria-valuetext={updateProgressText}
+            >
               <div
                 class="update-progress-fill"
-                style:inline-size="{updateProgress?.phase === 'verifying' || updateProgress?.phase === 'launching' ? 100 : (updateProgress?.percent ?? 8)}%"
+                style:transform="scaleX({Math.max(0, Math.min(100, updateProgressPercent ?? 0)) / 100})"
               ></div>
             </div>
-            <p class="status-note num">
-              {#if updateProgress?.phase === 'verifying'}
-                {t('settings.updates.verifying')}
-              {:else if updateProgress?.phase === 'launching'}
-                {t('settings.updates.launching')}
-              {:else if updateProgress?.percent != null}
-                {t('settings.updates.downloadingPct', { pct: updateProgress.percent })}
-              {:else}
-                {t('settings.updates.downloading')}
-              {/if}
-            </p>
+            <p class="status-note num">{updateProgressText}</p>
+            <p class="visually-hidden" role="status" aria-live="polite">{updatePhaseAnnouncement}</p>
           </div>
         {/if}
+        {#if updateInstallStatus}
+          <p class="status-note" role="status" aria-live="polite">{updateInstallStatus}</p>
+        {/if}
+        {#if updateCheckError}
+          <p class="error-note" role="alert">{decodeRustMessage(updateCheckError)}</p>
+        {/if}
         {#if updateInstallError}
-          <p class="error-note" role="alert">{decodeRustMessage(updateInstallError)}</p>
+          <div class="update-error-row">
+            <p class="error-note" role="alert">{decodeRustMessage(updateInstallError)}</p>
+            {#if releaseLinkUrl}
+              <a
+                href={releaseLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="secondary-btn release-link"
+              >
+                {t('settings.updates.openReleaseBtn')}
+              </a>
+            {/if}
+          </div>
         {/if}
         {#if updateInfo?.updateAvailable && updateInfo.expectedSha256 && !updateInstalling}
           <p class="section-sub num">
@@ -693,18 +958,19 @@
           <button
             type="button"
             class="secondary-btn"
-            onclick={onRescanLocalFolders}
-            disabled={localScanning || localFolderCount === 0}
+            aria-disabled={localScanning || localFolderCount === 0}
+            aria-busy={localScanning}
+            onclick={() => {
+              if (localScanning || localFolderCount === 0) return;
+              onRescanLocalFolders();
+            }}
           >
             {localScanning ? t('settings.local.scanning') : t('settings.local.rescan')}
           </button>
           <button
             type="button"
             class="secondary-btn"
-            onclick={() => {
-              onManageLocalFolders();
-              dialogEl?.close();
-            }}
+            onclick={() => closeAndRun(onManageLocalFolders)}
           >
             {t('settings.local.manageFolders')}
           </button>
@@ -723,7 +989,7 @@
             type="button"
             class="secondary-btn"
             disabled={downloadedCount === 0}
-            onclick={onClearAllDownloads}
+            onclick={() => (confirmClearDownloadsOpen = true)}
           >
             {t('settings.downloads.clearBtn')}
           </button>
@@ -754,10 +1020,7 @@
           <button
             type="button"
             class="secondary-btn"
-            onclick={() => {
-              onClose();
-              onOpenUrlImport();
-            }}
+            onclick={() => closeAndRun(onOpenUrlImport)}
           >
             {t('settings.backup.importFromUrl')}
           </button>
@@ -829,6 +1092,9 @@
           <span class="num">{t('common.parsedItems', { count: playlistImportSummary.totalParsed })}</span> ·
           <span class="num">{t('common.catalogMatched', { count: playlistImportSummary.matchedCatalog })}</span> ·
           <span class="num">{t('common.fallbackItems', { count: playlistImportSummary.fallbackImported })}</span>
+          {#if playlistImportSummary.totalParsed - (playlistImportSummary.matchedCatalog + playlistImportSummary.fallbackImported) > 0}
+            · <span class="num">{t('common.notImportedItems', { count: Math.max(0, playlistImportSummary.totalParsed - playlistImportSummary.matchedCatalog - playlistImportSummary.fallbackImported) })}</span>
+          {/if}
         </p>
       {/if}
     </section>
@@ -840,8 +1106,12 @@
           <button
             type="button"
             class="secondary-btn"
-            onclick={onRefreshDiagnostics}
-            disabled={diagnosticsLoading}
+            aria-disabled={diagnosticsLoading}
+            aria-busy={diagnosticsLoading}
+            onclick={() => {
+              if (diagnosticsLoading) return;
+              onRefreshDiagnostics();
+            }}
           >
             {diagnosticsLoading ? t('common.refreshing') : t('common.refresh')}
           </button>
@@ -893,7 +1163,9 @@
 <dialog
   bind:this={confirmDialogEl}
   class="stave-confirm-dialog"
+  role="alertdialog"
   aria-labelledby="replace-backup-title"
+  aria-describedby="replace-backup-copy"
   oncancel={handleConfirmCancel}
   onclose={() => {
     if (confirmDialogEl) cancelDialogAnimation(confirmDialogEl);
@@ -916,15 +1188,60 @@
         </svg>
       </button>
     </header>
-    <p class="confirm-copy">
+    <p id="replace-backup-copy" class="confirm-copy">
       {t('settings.backup.confirmCopy')}
     </p>
     <footer class="dialog-footer">
-      <button type="button" class="secondary-btn" onclick={requestConfirmClose}>
+      <button bind:this={confirmCancelBtnEl} type="button" class="secondary-btn" onclick={requestConfirmClose}>
         {t('common.cancel')}
       </button>
       <button type="button" class="destructive-solid-btn" onclick={confirmReplaceBackup}>
         {t('settings.backup.replaceName')}
+      </button>
+    </footer>
+  </div>
+</dialog>
+
+<dialog
+  bind:this={clearDownloadsDialogEl}
+  class="stave-confirm-dialog"
+  role="alertdialog"
+  aria-labelledby="clear-downloads-title"
+  aria-describedby="clear-downloads-copy"
+  oncancel={handleClearDownloadsCancel}
+  onclose={() => {
+    if (clearDownloadsDialogEl) cancelDialogAnimation(clearDownloadsDialogEl);
+    if (confirmClearDownloadsOpen) confirmClearDownloadsOpen = false;
+  }}
+  onpointerdown={handleClearDownloadsPointerDown}
+  onpointerup={handleClearDownloadsPointerUp}
+>
+  <div class="dialog-inner">
+    <header class="dialog-header">
+      <h2 id="clear-downloads-title" class="dialog-title">{t('settings.downloads.confirmTitle')}</h2>
+      <button
+        type="button"
+        class="icon-btn"
+        onclick={requestClearDownloadsClose}
+        aria-label={t('settings.downloads.confirmCancelAria')}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </header>
+    <p id="clear-downloads-copy" class="confirm-copy">
+      {t('settings.downloads.confirmCopy', {
+        tracks: t('common.tracks', { count: downloadedCount }),
+        size: fmtDecimal(downloadedBytes / (1024 * 1024), 1),
+      })}
+    </p>
+    <footer class="dialog-footer">
+      <button bind:this={clearDownloadsCancelBtnEl} type="button" class="secondary-btn" onclick={requestClearDownloadsClose}>
+        {t('common.cancel')}
+      </button>
+      <button type="button" class="destructive-solid-btn" onclick={confirmClearAllDownloads}>
+        {t('settings.downloads.confirmBtn')}
       </button>
     </footer>
   </div>
@@ -935,7 +1252,7 @@
     inline-size: min(660px, calc(100vw - 32px));
     max-block-size: calc(100dvh - 48px);
     padding: 0;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
@@ -945,7 +1262,7 @@
   .stave-confirm-dialog {
     inline-size: min(440px, calc(100vw - 32px));
     padding: 0;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
@@ -1000,7 +1317,7 @@
     flex-direction: column;
     gap: var(--stave-space-3);
     padding-block-start: var(--stave-space-3);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .row-between {
@@ -1013,30 +1330,30 @@
 
   .section-title {
     margin: 0;
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .row-label {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     color: var(--stave-text-primary);
   }
 
   .section-sub {
     margin: 4px 0 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
   .segmented {
     display: inline-grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     padding: 3px;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-low);
     align-self: flex-start;
@@ -1048,8 +1365,7 @@
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1062,11 +1378,11 @@
   .toggle-label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     padding: 4px var(--stave-space-3);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-primary);
     cursor: pointer;
@@ -1083,7 +1399,7 @@
     flex-direction: column;
     gap: var(--stave-space-3);
     padding: var(--stave-space-3);
-    border: 1px solid var(--stave-hairline);
+    border: 0.5px solid var(--stave-hairline);
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface-low);
   }
@@ -1100,7 +1416,7 @@
   .mode-legend {
     padding: 0;
     margin-block-end: var(--stave-space-2);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 700;
     color: var(--stave-text-primary);
   }
@@ -1110,7 +1426,7 @@
     align-items: flex-start;
     gap: var(--stave-space-2);
     padding: var(--stave-space-2) var(--stave-space-3);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-thumb);
     background-color: var(--stave-surface);
     cursor: pointer;
@@ -1123,17 +1439,17 @@
   .mode-copy {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .mode-name {
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .mode-note {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -1152,8 +1468,7 @@
   .destructive-solid-btn {
     padding: 6px var(--stave-space-3);
     border-radius: var(--stave-radius-pill);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
   }
@@ -1169,6 +1484,7 @@
   }
 
   .secondary-btn:disabled,
+  .secondary-btn[aria-disabled='true'],
   .destructive-btn:disabled {
     border-color: var(--stave-disabled-bg);
     background-color: var(--stave-disabled-bg);
@@ -1198,12 +1514,19 @@
     border: 1px solid var(--stave-accent);
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
+  }
+
+  .primary-btn:disabled {
+    border-color: var(--stave-disabled-bg);
+    background-color: var(--stave-disabled-bg);
+    color: var(--stave-disabled-fg);
+    cursor: not-allowed;
   }
 
   .status-note {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-primary);
   }
@@ -1211,7 +1534,7 @@
   .update-progress-wrap {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
   }
 
   .update-progress-track {
@@ -1223,10 +1546,16 @@
   }
 
   .update-progress-fill {
+    inline-size: 100%;
     block-size: 100%;
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
-    transition: inline-size 160ms ease-out;
+    transform-origin: left center;
+    transition: transform var(--stave-dur-fast) var(--stave-ease-out);
+  }
+
+  .update-progress-fill:dir(rtl) {
+    transform-origin: right center;
   }
 
   .update-notes {
@@ -1238,21 +1567,48 @@
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface-low);
     color: var(--stave-text-secondary);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     line-height: 1.5;
     white-space: pre-line;
   }
 
   .error-note {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-destructive);
+    overflow-wrap: anywhere;
+  }
+
+  .update-error-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--stave-space-2);
+    flex-wrap: wrap;
+  }
+
+  .release-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    inline-size: 1px !important;
+    block-size: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
   }
 
   .confirm-copy {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     line-height: 1.5;
     color: var(--stave-text-secondary);
   }
@@ -1266,19 +1622,19 @@
 
   .stat-card {
     padding: var(--stave-space-2) var(--stave-space-3);
-    border: 1px solid var(--stave-hairline);
+    border: 0.5px solid var(--stave-hairline);
     border-radius: var(--stave-radius-card);
     background-color: var(--stave-surface-low);
   }
 
   .stat-card dt {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     color: var(--stave-text-tertiary);
   }
 
   .stat-card dd {
     margin: 2px 0 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
@@ -1292,7 +1648,7 @@
     justify-content: flex-end;
     gap: var(--stave-space-2);
     padding-block-start: var(--stave-space-2);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .filter-input {
@@ -1304,7 +1660,7 @@
     background-color: var(--stave-surface-low);
     color: var(--stave-text-hero);
     font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .filter-input::placeholder {
@@ -1318,24 +1674,35 @@
     gap: var(--stave-space-3);
     flex-wrap: wrap;
     padding-block-start: var(--stave-space-2);
-    border-block-start: 1px solid var(--stave-hairline);
+    border-block-start: 0.5px solid var(--stave-hairline);
   }
 
   .setting-copy {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     min-inline-size: 0;
   }
 
   .setting-label {
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     color: var(--stave-text-primary);
   }
 
   .setting-desc {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .update-progress-fill,
+    .primary-btn,
+    .secondary-btn,
+    .icon-btn,
+    .seg-btn {
+      transition: none;
+      animation: none;
+    }
   }
 </style>

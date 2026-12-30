@@ -322,6 +322,13 @@
     padding: var(--stave-space-6);
     overflow-y: auto;
     min-block-size: 0;
+    min-inline-size: 0;
+  }
+
+  .party-view > :global(*) {
+    max-inline-size: 1440px;
+    inline-size: 100%;
+    margin-inline: auto;
   }
 
   .party-header {
@@ -333,14 +340,14 @@
 
   .party-header h1 {
     margin: 4px 0 0;
-    font-size: 28px;
+    font-size: var(--stave-text-2xl);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .eyebrow {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     color: var(--stave-text-tertiary);
@@ -352,12 +359,12 @@
     border: 1px solid var(--stave-destructive);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-primary);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .lobby-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
     gap: var(--stave-space-4);
   }
 
@@ -373,20 +380,20 @@
 
   .party-card h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .muted {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
     line-height: 1.45;
   }
 
   .field-label {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-secondary);
   }
@@ -394,17 +401,17 @@
   .party-input {
     inline-size: 100%;
     padding: 10px 12px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     border: 0.5px solid var(--stave-control-border);
     background-color: var(--stave-bg);
     color: var(--stave-text-hero);
     font-family: var(--stave-font-sans);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
   }
 
   .code-input {
     font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, monospace;
-    font-size: 20px;
+    font-size: var(--stave-text-xl);
     letter-spacing: 0.25em;
     text-transform: uppercase;
   }
@@ -412,14 +419,13 @@
   .btn-primary {
     padding: 10px 16px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     cursor: pointer;
-    transition: opacity 140ms ease-out, transform 140ms ease-out;
+    transition: opacity var(--stave-dur-fast) ease-out, transform var(--stave-dur-fast) ease-out;
   }
 
   .btn-primary:hover:not(:disabled) {
@@ -439,15 +445,14 @@
   .btn-outline,
   .btn-chip {
     padding: 8px 14px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     border: 0.5px solid var(--stave-hairline-strong);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 140ms ease-out, color 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out, color var(--stave-dur-fast) ease-out;
   }
 
   .btn-outline:hover,
@@ -480,7 +485,7 @@
 
   .room-code {
     font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, monospace;
-    font-size: 28px;
+    font-size: var(--stave-text-2xl);
     letter-spacing: 0.2em;
     color: var(--stave-text-hero);
   }
@@ -493,10 +498,10 @@
 
   .status-pill {
     padding: 3px 9px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.04em;
   }
@@ -511,7 +516,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--stave-space-2);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     color: var(--stave-text-primary);
     cursor: pointer;
@@ -523,7 +528,7 @@
     gap: var(--stave-space-4);
   }
 
-  @media (max-width: 900px) {
+  @container view (max-width: 660px) {
     .room-grid {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -551,12 +556,12 @@
   .now-meta {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     min-inline-size: 0;
   }
 
   .now-meta strong {
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     color: var(--stave-text-hero);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -567,7 +572,7 @@
   .queue-actions {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
   }
 
   .queue-list,
@@ -585,7 +590,7 @@
     align-items: center;
     gap: var(--stave-space-2);
     padding: 4px 6px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     border: 0.5px solid transparent;
     content-visibility: auto;
     contain-intrinsic-size: auto 56px;
@@ -613,7 +618,7 @@
 
   .queue-idx,
   .queue-dur {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
     flex-shrink: 0;
@@ -627,7 +632,7 @@
   }
 
   .queue-text strong {
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-hero);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -638,15 +643,15 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 30px;
-    block-size: 30px;
+    inline-size: 32px;
+    block-size: 32px;
     padding: 0;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     border: 0.5px solid var(--stave-hairline-strong);
     background-color: transparent;
     color: var(--stave-text-primary);
     cursor: pointer;
-    transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out, color var(--stave-dur-fast) ease-out, border-color var(--stave-dur-fast) ease-out;
   }
 
   .icon-btn:hover:not(:disabled) {
@@ -683,21 +688,21 @@
   .avatar-dot {
     inline-size: 28px;
     block-size: 28px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     background-color: var(--stave-surface-elevated);
     border: 0.5px solid var(--stave-hairline-strong);
     color: var(--stave-text-hero);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 700;
   }
 
   .participant-name {
     flex: 1;
     min-inline-size: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-primary);
     overflow: hidden;
     text-overflow: ellipsis;

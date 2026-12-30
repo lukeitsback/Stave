@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { formatDuration } from '../lib/audioMath';
   import { t } from '../lib/i18n/index.svelte';
   import {
@@ -41,6 +42,9 @@
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let urlInputEl: HTMLInputElement | undefined = $state();
+  let customTitleInputEl: HTMLInputElement | undefined = $state();
+  let openLibraryBtnEl: HTMLButtonElement | undefined = $state();
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
 
   let step = $state<'input' | 'preview' | 'done'>('input');
@@ -52,13 +56,17 @@
   let errorMsg = $state<string | null>(null);
   let brokenCover = $state(false);
 
-  const previewTracks = $derived.by(() => {
-    const p = preview;
-    return p ? p.tracks.slice(0, PREVIEW_SAMPLE_LIMIT) : [];
-  });
-  const hiddenTrackCount = $derived.by(() => {
-    const p = preview;
-    return p ? Math.max(0, p.trackCount - PREVIEW_SAMPLE_LIMIT) : 0;
+  const previewTotalTracks = $derived(preview ? preview.tracks.length : 0);
+  const previewTracks = $derived.by(() =>
+    preview ? preview.tracks.slice(0, PREVIEW_SAMPLE_LIMIT) : [],
+  );
+  const hiddenTrackCount = $derived(
+    Math.max(0, previewTotalTracks - previewTracks.length),
+  );
+  const notImportedCount = $derived.by(() => {
+    const s = summary;
+    if (!s) return 0;
+    return Math.max(0, s.totalParsed - (s.matchedCatalog + s.fallbackImported));
   });
 
   function platformLabel(platform: PlaylistUrlPlatform | null): string {
@@ -76,19 +84,20 @@
   }
 
   function truncationMessage(p: PlaylistUrlPreview): string {
+    const shown = p.tracks.length;
     if (p.truncationReason === 'spotify_embed_fallback') {
-      return t('urlImport.truncatedSpotifyEmbed', { shown: p.trackCount });
+      return t('urlImport.truncatedSpotifyEmbed', { shown });
     }
     if (p.truncationReason === 'apple_ssr_limit') {
-      return t('urlImport.truncatedAppleSsr', { shown: p.trackCount });
+      return t('urlImport.truncatedAppleSsr', { shown });
     }
-    if (p.totalAvailable && p.totalAvailable > p.trackCount) {
+    if (p.totalAvailable && p.totalAvailable > shown) {
       return t('urlImport.truncatedCap', {
-        shown: p.trackCount,
+        shown,
         total: p.totalAvailable,
       });
     }
-    return t('urlImport.truncatedCapUnknown', { shown: p.trackCount });
+    return t('urlImport.truncatedCapUnknown', { shown });
   }
 
   function resetState(): void {
@@ -103,6 +112,7 @@
   }
 
   function requestClose(): void {
+    if (busy) return;
     const el = dialogEl;
     if (!el || !el.open) {
       if (open) onClose();
@@ -119,9 +129,10 @@
     if (!el) return;
     if (open) {
       if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         resetState();
         el.showModal();
-        urlInputEl?.focus();
+        void tick().then(() => urlInputEl?.focus());
       }
       animateDialogOpen(el, 'modal');
     } else if (el.open) {
@@ -140,6 +151,10 @@
   }
 
   function handlePointerDown(event: PointerEvent): void {
+    if (busy) {
+      pointerDownOutside = false;
+      return;
+    }
     const el = dialogEl;
     if (!el) return;
     if (event.target !== el) {
@@ -154,6 +169,10 @@
   }
 
   function handlePointerUp(event: PointerEvent): void {
+    if (busy) {
+      pointerDownOutside = false;
+      return;
+    }
     const el = dialogEl;
     if (!el) return;
     if (
@@ -173,14 +192,25 @@
 
   function handleDialogClose(): void {
     if (dialogEl) cancelDialogAnimation(dialogEl);
-    if (open) onClose();
+    if (!busy && open) onClose();
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
   }
 
   async function handlePaste(): Promise<void> {
     errorMsg = null;
     try {
       const text = await navigator.clipboard.readText();
-      if (text) urlInput = text.trim();
+      if (text && text.trim().length > 0) {
+        urlInput = text.trim();
+      } else {
+        errorMsg = t('urlImport.errorClipboardEmpty');
+      }
       urlInputEl?.focus();
     } catch {
       errorMsg = t('urlImport.errorClipboard');
@@ -199,6 +229,7 @@
       preview = res;
       customTitle = res.title;
       step = 'preview';
+      void tick().then(() => customTitleInputEl?.focus());
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : t('urlImport.errorAnalyze');
     } finally {
@@ -207,7 +238,7 @@
   }
 
   async function handleConfirmImport(): Promise<void> {
-    if (!preview || busy) return;
+    if (!preview || preview.tracks.length === 0 || busy) return;
     busy = true;
     errorMsg = null;
     try {
@@ -215,6 +246,7 @@
       const res = await onImportPreview(preview, finalTitle);
       summary = res;
       step = 'done';
+      void tick().then(() => openLibraryBtnEl?.focus());
     } catch (err) {
       errorMsg = err instanceof Error ? err.message : t('urlImport.errorImport');
     } finally {
@@ -223,8 +255,10 @@
   }
 
   function handleChangeLink(): void {
+    if (busy) return;
     errorMsg = null;
     step = 'input';
+    void tick().then(() => urlInputEl?.focus());
   }
 
   function handleOpenLibrary(): void {
@@ -261,6 +295,7 @@
       </button>
     </header>
 
+    <div class="dialog-body">
     {#if errorMsg}
       <p class="error-note" role="alert">{errorMsg}</p>
     {/if}
@@ -272,13 +307,15 @@
         {/each}
       </div>
 
-      <form class="import-form" onsubmit={(e) => void handleAnalyze(e)}>
+      <form id="url-import-analyze-form" class="import-form" onsubmit={(e) => void handleAnalyze(e)}>
         <label class="field-label" for="url-import-input">{t('urlImport.urlLabel')}</label>
         <div class="url-row">
           <input
             bind:this={urlInputEl}
             id="url-import-input"
             type="text"
+            inputmode="url"
+            aria-describedby="url-import-hint"
             class="text-input"
             placeholder={t('urlImport.urlPlaceholder')}
             bind:value={urlInput}
@@ -295,19 +332,7 @@
             {t('urlImport.paste')}
           </button>
         </div>
-        <p class="hint-note">{t('urlImport.publicOnlyNote')}</p>
-        <div class="dialog-actions">
-          <button type="button" class="secondary-btn" onclick={requestClose} disabled={busy}>
-            {t('common.cancel')}
-          </button>
-          <button
-            type="submit"
-            class="primary-btn"
-            disabled={busy || urlInput.trim().length === 0}
-          >
-            {busy ? t('urlImport.analyzing') : t('urlImport.analyze')}
-          </button>
-        </div>
+        <p id="url-import-hint" class="hint-note">{t('urlImport.publicOnlyNote')}</p>
       </form>
     {:else if step === 'preview' && preview}
       <div class="preview-header">
@@ -335,10 +360,11 @@
             {#if preview.platform}
               <span class="platform-pill">{platformLabel(preview.platform)}</span>
             {/if}
-            <span class="count-badge num">{t('common.tracks', { count: preview.trackCount })}</span>
+            <span class="count-badge num">{t('common.tracks', { count: previewTotalTracks })}</span>
           </div>
           <label class="field-label" for="url-import-custom-title">{t('urlImport.customTitleLabel')}</label>
           <input
+            bind:this={customTitleInputEl}
             id="url-import-custom-title"
             type="text"
             class="text-input"
@@ -357,56 +383,91 @@
 
       <div class="preview-list-wrap">
         <p class="section-label">{t('urlImport.previewHeading')}</p>
-        <ul class="preview-list" aria-label={t('urlImport.previewHeading')}>
-          {#each previewTracks as track, index (track.sourceId || index)}
-            <li class="preview-row">
-              <span class="row-idx num">{index + 1}</span>
-              <span class="row-copy">
-                <span class="row-title">{track.title}</span>
-                <span class="row-artist">{track.artist}</span>
-              </span>
-              <span class="row-dur num">{formatDuration(track.durationSeconds)}</span>
-            </li>
-          {/each}
-        </ul>
-        {#if hiddenTrackCount > 0}
-          <p class="more-note num">{t('urlImport.previewMoreTracks', { count: hiddenTrackCount })}</p>
+        {#if previewTotalTracks === 0}
+          <p class="empty-preview-note" role="status">{t('urlImport.emptyPreview')}</p>
+        {:else}
+          <ul class="preview-list" aria-label={t('urlImport.previewHeading')}>
+            {#each previewTracks as track, index (track.sourceId || index)}
+              <li class="preview-row">
+                <span class="row-idx num">{index + 1}</span>
+                <span class="row-copy">
+                  <span class="row-title" title={track.title}>{track.title}</span>
+                  <span class="row-artist" title={track.artist}>{track.artist}</span>
+                </span>
+                <span class="row-dur num">{formatDuration(track.durationSeconds)}</span>
+              </li>
+            {/each}
+          </ul>
+          {#if hiddenTrackCount > 0}
+            <p class="more-note num">{t('urlImport.previewMoreTracks', { count: hiddenTrackCount })}</p>
+          {/if}
         {/if}
-      </div>
-
-      <div class="dialog-actions">
-        <button type="button" class="secondary-btn" onclick={handleChangeLink} disabled={busy}>
-          {t('urlImport.changeLink')}
-        </button>
-        <button
-          type="button"
-          class="primary-btn"
-          onclick={() => void handleConfirmImport()}
-          disabled={busy || (customTitle.trim().length === 0 && preview.title.trim().length === 0)}
-        >
-          {busy ? t('urlImport.importing') : t('urlImport.importBtn')}
-        </button>
       </div>
     {:else if step === 'done' && summary}
       <div class="done-box" role="status" aria-live="polite">
         <p class="done-title">{t('urlImport.successTitle', { title: summary.title })}</p>
         <p class="done-sub num">
-          {t('urlImport.successSummary', {
-            total: summary.totalParsed,
-            matched: summary.matchedCatalog,
-            fallback: summary.fallbackImported,
-          })}
+          {#if notImportedCount > 0}
+            {t('urlImport.successSummaryWithSkipped', {
+              total: summary.totalParsed,
+              matched: summary.matchedCatalog,
+              fallback: summary.fallbackImported,
+              skipped: notImportedCount,
+            })}
+          {:else}
+            {t('urlImport.successSummary', {
+              total: summary.totalParsed,
+              matched: summary.matchedCatalog,
+              fallback: summary.fallbackImported,
+            })}
+          {/if}
         </p>
       </div>
-      <div class="dialog-actions">
-        <button type="button" class="secondary-btn" onclick={requestClose}>
-          {t('common.close')}
-        </button>
-        <button type="button" class="primary-btn" onclick={handleOpenLibrary}>
-          {t('urlImport.openPlaylist')}
-        </button>
-      </div>
     {/if}
+    </div>
+
+    <footer class="dialog-footer">
+      {#if step === 'input'}
+        <div class="dialog-actions">
+          <button type="button" class="secondary-btn" onclick={requestClose} disabled={busy}>
+            {t('common.cancel')}
+          </button>
+          <button
+            type="submit"
+            form="url-import-analyze-form"
+            class="primary-btn"
+            disabled={busy || urlInput.trim().length === 0}
+          >
+            {busy ? t('urlImport.analyzing') : t('urlImport.analyze')}
+          </button>
+        </div>
+      {:else if step === 'preview' && preview}
+        <div class="dialog-actions">
+          <button type="button" class="secondary-btn" onclick={handleChangeLink} disabled={busy}>
+            {t('urlImport.changeLink')}
+          </button>
+          <button
+            type="button"
+            class="primary-btn"
+            onclick={() => void handleConfirmImport()}
+            disabled={busy ||
+              previewTotalTracks === 0 ||
+              (customTitle.trim().length === 0 && preview.title.trim().length === 0)}
+          >
+            {busy ? t('urlImport.importing') : t('urlImport.importBtn')}
+          </button>
+        </div>
+      {:else if step === 'done' && summary}
+        <div class="dialog-actions">
+          <button type="button" class="secondary-btn" onclick={requestClose}>
+            {t('common.close')}
+          </button>
+          <button bind:this={openLibraryBtnEl} type="button" class="primary-btn" onclick={handleOpenLibrary}>
+            {t('urlImport.openPlaylist')}
+          </button>
+        </div>
+      {/if}
+    </footer>
   </div>
 </dialog>
 
@@ -419,21 +480,19 @@
     border-radius: var(--stave-radius-dialog);
     background-color: var(--stave-surface);
     color: var(--stave-text-primary);
-    box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+    box-shadow: var(--stave-shadow-modal);
     overflow: hidden;
   }
 
   .stave-dialog::backdrop {
-    background-color: rgb(0 0 0 / 0.62);
+    background-color: var(--stave-scrim-strong);
   }
 
   .dialog-inner {
     display: flex;
     flex-direction: column;
-    gap: var(--stave-space-4);
-    padding: var(--stave-space-5);
     max-block-size: calc(100dvh - 48px);
-    overflow-y: auto;
+    overflow: hidden;
   }
 
   .dialog-header {
@@ -441,6 +500,26 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--stave-space-3);
+    padding: var(--stave-space-5) var(--stave-space-5) var(--stave-space-3);
+    border-block-end: 0.5px solid var(--stave-hairline);
+    flex-shrink: 0;
+  }
+
+  .dialog-body {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--stave-space-4);
+    padding: var(--stave-space-4) var(--stave-space-5);
+  }
+
+  .dialog-footer {
+    flex-shrink: 0;
+    padding: var(--stave-space-3) var(--stave-space-5) var(--stave-space-4);
+    border-block-start: 0.5px solid var(--stave-hairline);
+    background-color: var(--stave-surface);
   }
 
   .header-copy {
@@ -460,7 +539,7 @@
 
   .dialog-sub {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
@@ -487,7 +566,7 @@
   .platform-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
   }
 
   .platform-pill {
@@ -498,12 +577,12 @@
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-primary);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
   }
 
   .count-badge {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-secondary);
   }
@@ -515,7 +594,7 @@
   }
 
   .field-label {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-secondary);
   }
@@ -542,7 +621,7 @@
     background-color: var(--stave-surface-low);
     color: var(--stave-text-hero);
     font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 500;
   }
 
@@ -558,7 +637,7 @@
   .hint-note,
   .more-note {
     margin: 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -568,8 +647,19 @@
     border-radius: var(--stave-radius-card);
     border: 0.5px solid var(--stave-destructive);
     color: var(--stave-destructive);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .empty-preview-note {
+    margin: 0;
+    padding: var(--stave-space-4);
+    border: 0.5px solid var(--stave-hairline-strong);
+    border-radius: var(--stave-radius-hero);
+    background-color: var(--stave-surface-low);
+    color: var(--stave-text-secondary);
+    font-size: var(--stave-text-base);
   }
 
   .trunc-banner {
@@ -579,7 +669,7 @@
     border: 0.5px solid var(--stave-hairline-strong);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-primary);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 500;
   }
 
@@ -619,7 +709,7 @@
     min-inline-size: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
   }
 
   .preview-badges {
@@ -637,7 +727,7 @@
 
   .section-label {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -651,8 +741,6 @@
     border: 0.5px solid var(--stave-hairline);
     border-radius: var(--stave-radius-hero);
     background-color: var(--stave-surface-low);
-    max-block-size: 240px;
-    overflow-y: auto;
   }
 
   .preview-row {
@@ -669,7 +757,7 @@
 
   .row-idx {
     inline-size: 20px;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     color: var(--stave-text-tertiary);
     text-align: end;
@@ -685,7 +773,7 @@
   }
 
   .row-title {
-    font-size: 13px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     color: var(--stave-text-hero);
     overflow: hidden;
@@ -694,7 +782,7 @@
   }
 
   .row-artist {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -702,7 +790,7 @@
   }
 
   .row-dur {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-tertiary);
     flex-shrink: 0;
   }
@@ -726,7 +814,7 @@
 
   .done-sub {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 
@@ -745,8 +833,7 @@
     justify-content: center;
     padding: 8px var(--stave-space-4);
     border-radius: var(--stave-radius-pill);
-    font-family: var(--stave-font-sans);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;

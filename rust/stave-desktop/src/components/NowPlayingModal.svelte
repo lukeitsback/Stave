@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import {
     animateDialogClose,
     animateDialogOpen,
@@ -101,14 +101,35 @@
   }: Props = $props();
 
   let dialogEl: HTMLDialogElement | undefined = $state();
+  let playBtnEl: HTMLButtonElement | undefined = $state();
+  let trackHeadingEl: HTMLHeadingElement | undefined = $state();
   let lyricsBoxEl: HTMLDivElement | undefined = $state();
-  let activeLineEl: HTMLButtonElement | undefined = $state();
+  let lineButtons: Array<HTMLButtonElement | undefined> = $state([]);
+  let previouslyFocusedEl: HTMLElement | null = null;
   let pointerDownOutside = false;
   let sheetSettled = $state(false);
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
   let userScrollPaused = $state(false);
+  let keyboardFocusInside = $state(false);
+  let focusedLineIdx = $state(0);
   let resumeTimer: ReturnType<typeof setTimeout> | undefined;
   let lastLyricsTrackId: string | null = null;
+
+  const activeLineEl = $derived(
+    activeLyricIndex >= 0 ? lineButtons[activeLyricIndex] : undefined,
+  );
+
+  const rovingLineIdx = $derived.by(() => {
+    const len = lyrics?.lines.length ?? 0;
+    if (len === 0) return -1;
+    if (keyboardFocusInside) {
+      return Math.min(len - 1, Math.max(0, focusedLineIdx));
+    }
+    if (activeLyricIndex >= 0 && activeLyricIndex < len) {
+      return activeLyricIndex;
+    }
+    return 0;
+  });
 
   function clearSettleTimer(): void {
     if (settleTimer) {
@@ -137,12 +158,44 @@
   function resumeAutoScroll(): void {
     clearResumeTimer();
     userScrollPaused = false;
-    if (activeLineEl) {
-      activeLineEl.scrollIntoView({
+    keyboardFocusInside = false;
+    const el = activeLineEl;
+    if (el) {
+      focusedLineIdx = activeLyricIndex;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({
         block: 'center',
         behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       });
+    } else {
+      lyricsBoxEl?.focus();
     }
+  }
+
+  function handleLyricKeyDown(event: KeyboardEvent, idx: number): void {
+    const len = lyrics?.lines.length ?? 0;
+    if (len === 0) return;
+    let next = -1;
+    if (event.key === 'ArrowDown') next = Math.min(len - 1, idx + 1);
+    else if (event.key === 'ArrowUp') next = Math.max(0, idx - 1);
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = len - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    focusedLineIdx = next;
+    lineButtons[next]?.focus();
+  }
+
+  function closeAndRun(action: () => void): void {
+    clearSettleTimer();
+    sheetSettled = false;
+    const el = dialogEl;
+    if (el && el.open) {
+      cancelDialogAnimation(el);
+      el.close();
+    }
+    if (open) onClose();
+    void tick().then(action);
   }
 
   $effect(() => {
@@ -214,7 +267,14 @@
     const el = dialogEl;
     if (!el) return;
     if (open) {
-      if (!el.open) el.showModal();
+      if (!el.open) {
+        previouslyFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        el.showModal();
+        void tick().then(() => {
+          if (playBtnEl && !playBtnEl.disabled) playBtnEl.focus();
+          else trackHeadingEl?.focus();
+        });
+      }
       clearSettleTimer();
       if (prefersReducedMotion()) {
         sheetSettled = true;
@@ -289,11 +349,40 @@
     sheetSettled = false;
     if (dialogEl) cancelDialogAnimation(dialogEl);
     if (open) onClose();
+    if (
+      (document.activeElement === document.body || !document.activeElement) &&
+      previouslyFocusedEl?.isConnected
+    ) {
+      previouslyFocusedEl.focus();
+    }
+    previouslyFocusedEl = null;
   }
 
   function handleSeekInput(event: Event): void {
     const val = Number((event.currentTarget as HTMLInputElement).value);
     if (Number.isFinite(val)) onSeek(val);
+  }
+
+  function handleSeekKeyDown(event: KeyboardEvent): void {
+    if (!currentTrack || safeDuration <= 0) return;
+    let target: number | null = null;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      target = clampedTime - 5;
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      target = clampedTime + 5;
+    } else if (event.key === 'PageDown') {
+      target = clampedTime - 15;
+    } else if (event.key === 'PageUp') {
+      target = clampedTime + 15;
+    } else if (event.key === 'Home') {
+      target = 0;
+    } else if (event.key === 'End') {
+      target = safeDuration;
+    }
+    if (target === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSeek(Math.min(safeDuration, Math.max(0, target)));
   }
 </script>
 
@@ -386,16 +475,14 @@
         </div>
 
         <div class="track-info">
-          <h2>{currentTrack ? currentTrack.title : t('player.noTrack')}</h2>
+          <h2 bind:this={trackHeadingEl} tabindex="-1">{currentTrack ? currentTrack.title : t('player.noTrack')}</h2>
           {#if currentTrack}
             <div class="track-links">
               <button
                 type="button"
                 class="meta-link"
-                onclick={() => {
-                  onClose();
-                  onOpenArtist(currentTrack.artistId, currentTrack.artist);
-                }}
+                onclick={() =>
+                  closeAndRun(() => onOpenArtist(currentTrack.artistId, currentTrack.artist))}
               >
                 {currentTrack.artist}
               </button>
@@ -404,10 +491,10 @@
                 <button
                   type="button"
                   class="meta-link"
-                  onclick={() => {
-                    onClose();
-                    onOpenAlbum(currentTrack.albumId, currentTrack.album, currentTrack.artist);
-                  }}
+                  onclick={() =>
+                    closeAndRun(() =>
+                      onOpenAlbum(currentTrack.albumId, currentTrack.album, currentTrack.artist),
+                    )}
                 >
                   {currentTrack.album}
                 </button>
@@ -430,11 +517,13 @@
             class="seek-slider"
             min="0"
             max={seekMax}
-            step="0.1"
+            step="1"
             value={clampedTime}
             disabled={!currentTrack || safeDuration <= 0}
             oninput={handleSeekInput}
+            onkeydown={handleSeekKeyDown}
             aria-label={t('player.seekPositionAria')}
+            aria-valuetext={t('player.seekValueText', { current: formatDuration(clampedTime), total: formatDuration(safeDuration) })}
             style:--slider-progress="{seekPct}%"
           />
           <div class="time-row">
@@ -447,6 +536,7 @@
           <button
             type="button"
             class={['ctrl-btn', shuffleEnabled && 'active']}
+            aria-pressed={shuffleEnabled}
             onclick={onToggleShuffle}
             aria-label={t('nowPlaying.shuffleAria')}
           >
@@ -460,10 +550,16 @@
             </svg>
           </button>
           <button
+            bind:this={playBtnEl}
             type="button"
             class="play-btn"
-            disabled={!currentTrack || loadingTrack}
-            onclick={onTogglePlay}
+            disabled={!currentTrack}
+            aria-disabled={!currentTrack || loadingTrack}
+            aria-busy={loadingTrack}
+            onclick={() => {
+              if (!currentTrack || loadingTrack) return;
+              onTogglePlay();
+            }}
             aria-label={isPlaying ? t('common.pause') : t('common.play')}
           >
             {#if isPlaying}
@@ -561,11 +657,12 @@
         <div class="tuning-strip">
           <div class="tuning-group">
             <span class="tuning-label">{t('nowPlaying.speed')}</span>
-            <div class="chip-row">
+            <div class="chip-row" role="group" aria-label={t('nowPlaying.speedAria')}>
               {#each SPEED_PRESETS as speed (speed)}
                 <button
                   type="button"
                   class={['chip-btn', Math.abs(playbackRate - speed) < 0.01 && 'active']}
+                  aria-pressed={Math.abs(playbackRate - speed) < 0.01}
                   onclick={() => onPlaybackRateChange(speed)}
                 >
                   {speed}x
@@ -576,7 +673,7 @@
 
           <div class="tuning-group">
             <span class="tuning-label">{t('nowPlaying.sleepTimer')}</span>
-            <div class="chip-row">
+            <div class="chip-row" role="group" aria-label={t('nowPlaying.sleepTimerAria')}>
               {#each SLEEP_TIMER_PRESETS_MINUTES as mins (mins)}
                 <button
                   type="button"
@@ -584,6 +681,7 @@
                     'chip-btn',
                     sleepTimer.mode === 'duration' && sleepTimer.selectedMinutes === mins && 'active',
                   ]}
+                  aria-pressed={sleepTimer.mode === 'duration' && sleepTimer.selectedMinutes === mins}
                   onclick={() => onSetSleepTimerMinutes(mins)}
                 >
                   {mins}m
@@ -592,6 +690,7 @@
               <button
                 type="button"
                 class={['chip-btn', sleepTimer.mode === 'endOfTrack' && 'active']}
+                aria-pressed={sleepTimer.mode === 'endOfTrack'}
                 onclick={onSetSleepTimerEndOfTrack}
               >
                 {t('nowPlaying.sleepEndShort')}
@@ -604,14 +703,30 @@
         </div>
       </div>
 
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
         class="lyrics-col"
         role="region"
         aria-label={t('nowPlaying.lyricsSyncedAria')}
+        tabindex={!lyrics?.synced ? 0 : undefined}
         bind:this={lyricsBoxEl}
         onwheel={pauseAutoScroll}
         onpointerdown={pauseAutoScroll}
         ontouchstart={pauseAutoScroll}
+        onfocusin={() => {
+          if (lyrics?.synced) {
+            keyboardFocusInside = true;
+            userScrollPaused = true;
+            clearResumeTimer();
+          }
+        }}
+        onfocusout={(e) => {
+          const next = e.relatedTarget as Node | null;
+          if (!next || !lyricsBoxEl?.contains(next)) {
+            keyboardFocusInside = false;
+            pauseAutoScroll();
+          }
+        }}
       >
         {#if userScrollPaused && lyrics?.synced && activeLyricIndex >= 0}
           <div class="resume-wrap">
@@ -629,28 +744,22 @@
         {:else}
           <div class="lyrics-list">
             {#each lyrics.lines as line, idx (`${idx}_${line.timestampMs}`)}
-              {#if idx === activeLyricIndex}
-                <button
-                  type="button"
-                  bind:this={activeLineEl}
-                  class="lyric-line active"
-                  onclick={() => {
-                    if (lyrics.synced) onSeek(line.timestampSeconds);
-                  }}
-                >
-                  <span class="lyric-text">{line.text || '• • •'}</span>
-                </button>
-              {:else}
-                <button
-                  type="button"
-                  class={['lyric-line', idx < activeLyricIndex && 'past']}
-                  onclick={() => {
-                    if (lyrics.synced) onSeek(line.timestampSeconds);
-                  }}
-                >
-                  <span class="lyric-text">{line.text || '• • •'}</span>
-                </button>
-              {/if}
+              <button
+                bind:this={lineButtons[idx]}
+                type="button"
+                tabindex={idx === rovingLineIdx ? 0 : -1}
+                class={['lyric-line', idx === activeLyricIndex && 'active', idx < activeLyricIndex && 'past']}
+                aria-current={idx === activeLyricIndex ? 'true' : undefined}
+                onfocus={() => {
+                  focusedLineIdx = idx;
+                }}
+                onkeydown={(e) => handleLyricKeyDown(e, idx)}
+                onclick={() => {
+                  if (lyrics.synced) onSeek(line.timestampSeconds);
+                }}
+              >
+                <span class="lyric-text">{line.text || '• • •'}</span>
+              </button>
             {/each}
           </div>
         {/if}
@@ -677,6 +786,9 @@
     --stave-disabled-fg: #A3A2A0;
     --stave-control-border: #737371;
     --stave-slider-track: #737371;
+    --stave-slider-track-elevated: #7C7C7A;
+    --stave-destructive: #FF6961;
+    --stave-on-destructive: #121414;
     --stave-hairline: rgba(255, 255, 255, 0.08);
     --stave-hairline-strong: rgba(255, 255, 255, 0.14);
     --stave-focus-ring: #FFFFFF;
@@ -751,7 +863,7 @@
   }
 
   .cinema-badge {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -791,9 +903,9 @@
     overflow: hidden;
     background: var(--stave-surface-elevated);
     border: 0.5px solid var(--stave-hairline-strong);
-    box-shadow: 0 24px 64px rgb(0 0 0 / 0.45);
+    box-shadow: var(--stave-shadow-modal);
     transform: scale(1);
-    transition: transform 300ms var(--stave-ease-out);
+    transition: transform var(--stave-dur-slow) var(--stave-ease-out);
   }
 
   .artwork-frame.is-paused {
@@ -846,10 +958,10 @@
   .track-links {
     display: flex;
     justify-content: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     margin-block-start: 4px;
     color: var(--stave-text-secondary);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
   }
 
   .meta-link {
@@ -886,7 +998,7 @@
   .time-row {
     display: flex;
     justify-content: space-between;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
   }
@@ -903,7 +1015,7 @@
     justify-content: center;
     inline-size: 40px;
     block-size: 40px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     border: 0;
     background: transparent;
     color: var(--stave-text-secondary);
@@ -927,7 +1039,7 @@
     justify-content: center;
     inline-size: 56px;
     block-size: 56px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     border: 0;
     background: var(--stave-accent);
     color: var(--stave-on-accent);
@@ -945,14 +1057,14 @@
     position: absolute;
     inset-block-start: -4px;
     inset-inline-end: -6px;
-    min-inline-size: 14px;
-    block-size: 14px;
-    border-radius: 999px;
+    min-inline-size: 15px;
+    block-size: 15px;
+    border-radius: var(--stave-radius-pill);
     background: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-size: 9px;
+    font-size: var(--stave-text-xs);
     font-weight: 800;
-    line-height: 14px;
+    line-height: 15px;
     text-align: center;
   }
 
@@ -967,16 +1079,16 @@
   .icon-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     border: 0.5px solid var(--stave-hairline-strong);
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     background: var(--stave-surface-elevated);
     color: var(--stave-text-primary);
     padding: 6px 14px;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 140ms ease-out, color 140ms ease-out, opacity 140ms ease-out, transform 140ms ease-out;
+    transition: background-color var(--stave-dur-fast) ease-out, color var(--stave-dur-fast) ease-out, opacity var(--stave-dur-fast) ease-out, transform var(--stave-dur-fast) ease-out;
   }
 
   .pill-btn:hover:not(:disabled),
@@ -1030,7 +1142,7 @@
   }
 
   .tuning-label {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1044,12 +1156,13 @@
   }
 
   .chip-btn {
+    min-block-size: 32px;
     border: 0.5px solid var(--stave-hairline-strong);
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     background: transparent;
     color: var(--stave-text-secondary);
-    padding: 4px 8px;
-    font-size: 11px;
+    padding: 4px 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     cursor: pointer;
@@ -1063,7 +1176,7 @@
 
   .lyrics-status {
     color: var(--stave-text-secondary);
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
   }
 
   .lyrics-list {
@@ -1091,13 +1204,15 @@
     background: transparent;
     text-align: start;
     padding: 6px 8px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     font-size: 26px;
     font-weight: 700;
     line-height: 1.3;
     color: rgb(255 255 255 / 0.55);
     opacity: 0.72;
     cursor: pointer;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 44px;
     transition: color var(--stave-dur-fast) var(--stave-ease-out), opacity var(--stave-dur-fast) var(--stave-ease-out), background-color var(--stave-dur-micro) var(--stave-ease-out);
   }
 
@@ -1146,5 +1261,72 @@
 
   .lyric-line:hover {
     background: rgb(255 255 255 / 0.06);
+  }
+
+  @media (forced-colors: active) {
+    .cinema-dialog {
+      --stave-bg: Canvas;
+      --stave-surface-low: Canvas;
+      --stave-surface: Canvas;
+      --stave-surface-elevated: Canvas;
+      --stave-accent: Highlight;
+      --stave-on-accent: HighlightText;
+      --stave-text-hero: CanvasText;
+      --stave-text-primary: CanvasText;
+      --stave-text-secondary: CanvasText;
+      --stave-text-tertiary: GrayText;
+      --stave-disabled-bg: Canvas;
+      --stave-disabled-fg: GrayText;
+      --stave-control-border: ButtonText;
+      --stave-slider-track: ButtonText;
+      --stave-slider-track-elevated: ButtonText;
+      --stave-hairline: CanvasText;
+      --stave-hairline-strong: CanvasText;
+      --stave-focus-ring: Highlight;
+      --stave-destructive: LinkText;
+      --stave-on-destructive: Canvas;
+      border: 1px solid CanvasText;
+    }
+
+    .cinema-backdrop,
+    .cinema-scrim {
+      display: none;
+    }
+
+    .pill-btn,
+    .icon-btn,
+    .chip-btn,
+    .ctrl-btn,
+    .play-btn,
+    .tuning-strip,
+    .artwork-frame {
+      border: 1px solid ButtonText;
+    }
+
+    .pill-btn.active,
+    .chip-btn.active,
+    .play-btn,
+    .repeat-one-badge {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+
+    .tuning-label {
+      color: CanvasText;
+    }
+
+    .lyric-line,
+    .lyric-line.past,
+    .lyric-line.active {
+      color: CanvasText;
+      opacity: 1;
+    }
+
+    .lyric-line.active {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
   }
 </style>

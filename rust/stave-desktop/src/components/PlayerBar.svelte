@@ -166,6 +166,28 @@
     }
   }
 
+  function handleSeekKeyDown(event: KeyboardEvent): void {
+    if (!currentTrack || safeDuration <= 0) return;
+    let target: number | null = null;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      target = clampedTime - 5;
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      target = clampedTime + 5;
+    } else if (event.key === 'PageDown') {
+      target = clampedTime - 15;
+    } else if (event.key === 'PageUp') {
+      target = clampedTime + 15;
+    } else if (event.key === 'Home') {
+      target = 0;
+    } else if (event.key === 'End') {
+      target = safeDuration;
+    }
+    if (target === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSeek(Math.min(safeDuration, Math.max(0, target)));
+  }
+
   function handleVolumeInput(event: Event): void {
     const val = Number((event.currentTarget as HTMLInputElement).value);
     if (Number.isFinite(val)) {
@@ -279,7 +301,7 @@
       <div class="track-quick-actions">
         <button
           type="button"
-          class="ctrl-btn ctrl-btn-sm"
+          class="ctrl-btn ctrl-btn-sm quick-secondary"
           onclick={onStartRadioCurrent}
           aria-label={t('player.startRadioTitle')}
           title={t('player.startRadioTitle')}
@@ -305,10 +327,12 @@
         {#if !currentTrack.id.startsWith('local_') && (onDownloadCurrent || onRemoveDownloadCurrent)}
           <button
             type="button"
-            class={['ctrl-btn ctrl-btn-sm', isCurrentDownloaded && 'liked']}
-            disabled={isCurrentDownloading}
+            class={['ctrl-btn ctrl-btn-sm quick-secondary', isCurrentDownloaded && 'liked']}
+            aria-disabled={isCurrentDownloading}
+            aria-busy={isCurrentDownloading}
             aria-pressed={isCurrentDownloaded}
             onclick={() => {
+              if (isCurrentDownloading) return;
               if (isCurrentDownloaded && onRemoveDownloadCurrent) {
                 onRemoveDownloadCurrent();
               } else if (!isCurrentDownloaded && onDownloadCurrent) {
@@ -334,7 +358,7 @@
         {/if}
         <button
           type="button"
-          class="ctrl-btn ctrl-btn-sm"
+          class="ctrl-btn ctrl-btn-sm quick-secondary"
           onclick={onOpenAddCurrentToPlaylist}
           aria-label={t('player.addToPlaylist')}
           title={t('player.addToPlaylist')}
@@ -380,8 +404,13 @@
       <button
         type="button"
         class={['play-btn', isPlaying && 'is-playing']}
-        disabled={!currentTrack || loadingTrack}
-        onclick={onTogglePlay}
+        disabled={!currentTrack}
+        aria-disabled={!currentTrack || loadingTrack}
+        aria-busy={loadingTrack}
+        onclick={() => {
+          if (!currentTrack || loadingTrack) return;
+          onTogglePlay();
+        }}
         aria-label={isPlaying ? t('common.pause') : t('common.play')}
         title={t('player.playPauseTitle')}
       >
@@ -432,10 +461,11 @@
         class="seek-slider"
         min="0"
         max={seekMax}
-        step="0.1"
+        step="1"
         value={seekValue}
         disabled={!currentTrack || safeDuration <= 0}
         oninput={handleSeekInput}
+        onkeydown={handleSeekKeyDown}
         aria-label={t('player.seekPositionAria')}
         aria-valuetext={t('player.seekValueText', { current: formatDuration(clampedTime), total: formatDuration(safeDuration) })}
         style:--attr-min="0"
@@ -504,6 +534,7 @@
 
     <button
       type="button"
+      data-queue-toggle
       class={['action-btn queue-toggle-btn', queueOpen && 'active']}
       aria-pressed={queueOpen}
       onclick={onToggleQueue}
@@ -518,6 +549,7 @@
 
     <button
       type="button"
+      data-lyrics-toggle
       class={['action-btn', lyricsOpen && 'active']}
       aria-pressed={lyricsOpen}
       onclick={onToggleLyrics}
@@ -590,11 +622,12 @@
     grid-template-columns: minmax(180px, 1.05fr) minmax(260px, 1.5fr) auto;
     align-items: center;
     gap: var(--stave-space-4);
+    min-inline-size: 0;
     padding: var(--stave-space-3) var(--stave-space-4);
     border-radius: var(--stave-radius-floating);
     background-color: var(--stave-surface);
     border: 0.5px solid var(--stave-hairline-strong);
-    box-shadow: 0 8px 28px rgb(0 0 0 / 0.24);
+    box-shadow: var(--stave-shadow-raised);
     flex-shrink: 0;
   }
 
@@ -647,7 +680,7 @@
   .track-meta-inner {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     min-inline-size: 0;
     animation: meta-slide-in var(--stave-dur-fast) var(--stave-ease-out) both;
   }
@@ -683,28 +716,12 @@
     }
   }
 
-  @media (max-width: 980px) {
-    .player-bar {
-      grid-template-columns: minmax(150px, 1fr) minmax(220px, 1.3fr) auto;
-      gap: var(--stave-space-2);
-      padding: var(--stave-space-2) var(--stave-space-3);
-    }
-
-    .visualizer-slot,
-    .loudness-pill:not(.timer-pill):not(.speed-pill) {
-      display: none;
-    }
-
-    .volume-control {
-      inline-size: 80px;
-    }
-  }
-
   .now-playing {
     display: flex;
     align-items: center;
     gap: var(--stave-space-3);
     min-inline-size: 0;
+    overflow: hidden;
   }
 
   .cover-btn {
@@ -723,7 +740,6 @@
     gap: 4px;
     cursor: pointer;
     background: var(--stave-surface-elevated);
-    font-family: var(--stave-font-sans);
     font-variant-numeric: tabular-nums;
   }
 
@@ -749,18 +765,18 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
   }
 
   .track-title-row {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--stave-space-1-5);
     min-inline-size: 0;
   }
 
   .track-title {
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 700;
     color: var(--stave-text-hero);
     overflow: hidden;
@@ -770,9 +786,9 @@
 
   .source-pill {
     padding: 1px 6px;
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     color: var(--stave-text-secondary);
     white-space: nowrap;
@@ -782,7 +798,7 @@
   .track-quick-actions {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     flex-shrink: 0;
   }
 
@@ -807,22 +823,22 @@
 
   .repeat-one-badge {
     position: absolute;
-    inset-block-start: -1px;
-    inset-inline-end: -1px;
-    min-inline-size: 13px;
-    block-size: 13px;
+    inset-block-start: -2px;
+    inset-inline-end: -2px;
+    min-inline-size: 15px;
+    block-size: 15px;
     padding-inline: 2px;
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
-    font-size: 9px;
+    font-size: var(--stave-text-xs);
     font-weight: 800;
-    line-height: 13px;
+    line-height: 15px;
     text-align: center;
   }
 
   .track-artist {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -842,8 +858,7 @@
     border: 0;
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     text-align: start;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -873,8 +888,7 @@
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-destructive);
-    font-family: var(--stave-font-sans);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     cursor: pointer;
   }
@@ -883,7 +897,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     min-inline-size: 0;
   }
 
@@ -909,8 +923,8 @@
   }
 
   .ctrl-btn-sm {
-    inline-size: 28px;
-    block-size: 28px;
+    inline-size: 32px;
+    block-size: 32px;
   }
 
   .ctrl-btn:hover:not(:disabled) {
@@ -936,14 +950,14 @@
     background-color: var(--stave-accent);
     color: var(--stave-on-accent);
     cursor: pointer;
-    transition: transform 160ms var(--stave-ease-spring), opacity var(--stave-dur-micro) var(--stave-ease-out);
+    transition: transform var(--stave-dur-fast) var(--stave-ease-spring), opacity var(--stave-dur-micro) var(--stave-ease-out);
   }
 
   .morph-icon {
     position: absolute;
     opacity: 0;
     transform: scale(0.65) rotate(-18deg);
-    transition: opacity var(--stave-dur-fast) var(--stave-ease-out), transform 180ms var(--stave-ease-spring);
+    transition: opacity var(--stave-dur-fast) var(--stave-ease-out), transform var(--stave-dur-normal) var(--stave-ease-spring);
   }
 
   .morph-pause {
@@ -996,7 +1010,7 @@
   }
 
   .time-label {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
@@ -1013,15 +1027,16 @@
     align-items: center;
     gap: var(--stave-space-2);
     justify-self: end;
+    min-inline-size: 0;
   }
 
   .loudness-pill {
     display: inline-flex;
     align-items: center;
     padding: 2px var(--stave-space-2);
-    border: 1px solid var(--stave-hairline-strong);
+    border: 0.5px solid var(--stave-hairline-strong);
     border-radius: var(--stave-radius-pill);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-primary);
@@ -1035,7 +1050,7 @@
   .volume-control {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--stave-space-0-5);
     inline-size: 104px;
   }
 
@@ -1076,6 +1091,106 @@
     .ctrl-btn,
     .action-btn {
       transition: none;
+    }
+  }
+
+  @container player-slot (min-width: 1200px) {
+    .player-bar {
+      grid-template-columns: minmax(220px, 1fr) minmax(320px, 560px) minmax(220px, 1fr);
+    }
+
+    .seek-row {
+      max-inline-size: 560px;
+    }
+  }
+
+  @container player-slot (max-width: 1180px) {
+    .player-bar {
+      grid-template-columns: minmax(180px, 1fr) minmax(200px, 1.05fr) auto;
+      gap: var(--stave-space-3);
+      padding: var(--stave-space-2) var(--stave-space-3);
+    }
+
+    .now-playing {
+      gap: var(--stave-space-2);
+    }
+
+    .quick-secondary,
+    .visualizer-slot,
+    .loudness-pill:not(.timer-pill):not(.speed-pill) {
+      display: none;
+    }
+
+    .utilities {
+      gap: 4px;
+    }
+
+    .volume-control {
+      inline-size: 76px;
+    }
+  }
+
+  @container player-slot (max-width: 860px) {
+    .player-bar {
+      grid-template-columns: minmax(160px, 1fr) minmax(156px, auto) auto;
+      gap: var(--stave-space-2);
+      padding: var(--stave-space-2) var(--stave-space-3);
+    }
+
+    .now-playing {
+      overflow: hidden;
+    }
+
+    .cover-box {
+      inline-size: 42px;
+      block-size: 42px;
+    }
+
+    .ctrl-btn,
+    .action-btn {
+      position: relative;
+      inline-size: 28px;
+      block-size: 28px;
+    }
+
+    .ctrl-btn::after,
+    .action-btn::after {
+      content: '';
+      position: absolute;
+      inset: -2px;
+    }
+
+    .transport-buttons {
+      gap: var(--stave-space-0-5);
+    }
+
+    .volume-slider {
+      display: none;
+    }
+
+    .volume-control {
+      inline-size: auto;
+    }
+
+    .seek-row {
+      grid-template-columns: 30px minmax(88px, 132px) 30px;
+      gap: 4px;
+    }
+
+    .utilities {
+      gap: var(--stave-space-0-5);
+    }
+
+    .timer-pill,
+    .speed-pill {
+      padding: 2px 6px;
+      font-size: var(--stave-text-xs);
+    }
+
+    .timer-pill {
+      max-inline-size: 86px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 </style>

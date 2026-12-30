@@ -16,6 +16,7 @@
     onNavigate: (view: AppView, tab?: LibraryTab) => void;
     onOpenSettings: () => void;
     onOpenPalette?: () => void;
+    onOpenShortcuts?: () => void;
   }
 
   let {
@@ -31,6 +32,7 @@
     onNavigate,
     onOpenSettings,
     onOpenPalette,
+    onOpenShortcuts,
   }: Props = $props();
 
   let sidebarEl: HTMLElement | undefined = $state();
@@ -188,6 +190,7 @@
       bind:this={btnRefs['library:likes']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'likes' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'likes' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'likes')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -201,6 +204,7 @@
       bind:this={btnRefs['library:playlists']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'playlists' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'playlists' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'playlists')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -215,6 +219,7 @@
       bind:this={btnRefs['library:albums']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'albums' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'albums' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'albums')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -229,6 +234,7 @@
       bind:this={btnRefs['library:artists']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'artists' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'artists' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'artists')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -243,6 +249,7 @@
       bind:this={btnRefs['library:downloads']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'downloads' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'downloads' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'downloads')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -258,6 +265,7 @@
       bind:this={btnRefs['library:local']}
       type="button"
       class={['sub-item', activeView === 'library' && activeLibraryTab === 'local' && 'active']}
+      aria-current={activeView === 'library' && activeLibraryTab === 'local' ? 'page' : undefined}
       onclick={() => onNavigate('library', 'local')}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -269,6 +277,21 @@
   </div>
 
   <div class="sidebar-footer">
+    {#if onOpenShortcuts}
+      <button
+        type="button"
+        class="nav-item shortcuts-btn"
+        onclick={onOpenShortcuts}
+        aria-label={t('sidebar.shortcutsAria')}
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2" />
+          <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8" />
+        </svg>
+        <span class="nav-label">{t('sidebar.shortcuts')}</span>
+        <kbd class="shortcut-kbd">?</kbd>
+      </button>
+    {/if}
     <button
       type="button"
       class="nav-item settings-btn"
@@ -303,7 +326,7 @@
     inset-block-start: 0;
     inset-inline: var(--stave-space-3);
     block-size: 36px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     background-color: var(--stave-surface-elevated);
     transform-origin: top center;
     pointer-events: none;
@@ -317,7 +340,7 @@
     inset-inline-start: 0;
     inset-block: 6px;
     inline-size: 3px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     background-color: var(--stave-accent);
   }
 
@@ -326,7 +349,7 @@
   }
 
   .sidebar-active-indicator.animate {
-    transition: transform 200ms var(--stave-ease-standard), opacity var(--stave-dur-fast) var(--stave-ease-out);
+    transition: transform var(--stave-dur-normal) var(--stave-ease-standard), opacity var(--stave-dur-fast) var(--stave-ease-out);
   }
 
   .sidebar-brand {
@@ -351,7 +374,7 @@
   .section-label {
     margin: 0 0 var(--stave-space-1);
     padding-inline: var(--stave-space-2);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -368,11 +391,10 @@
     inline-size: 100%;
     padding: var(--stave-space-2) var(--stave-space-3);
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     text-align: start;
     cursor: pointer;
@@ -382,7 +404,7 @@
   .sub-item {
     gap: var(--stave-space-2);
     padding: 7px var(--stave-space-2);
-    font-size: 13px;
+    font-size: var(--stave-text-base);
   }
 
   .nav-item:hover:not(.active),
@@ -432,7 +454,7 @@
   }
 
   .count-badge {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
@@ -452,18 +474,26 @@
     color: var(--stave-text-primary);
   }
 
+  .shortcut-kbd {
+    font-size: var(--stave-text-xs);
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 0.5px solid var(--stave-hairline-strong);
+    color: var(--stave-text-tertiary);
+  }
+
   .palette-trigger {
     display: flex;
     align-items: center;
     justify-content: space-between;
     inline-size: 100%;
     padding: 7px 10px;
-    border-radius: 8px;
+    border-radius: var(--stave-radius-mini-thumb);
     border: 0.5px solid var(--stave-hairline-strong);
     background: var(--stave-surface);
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     cursor: pointer;
   }
 
@@ -473,17 +503,17 @@
   }
 
   .palette-trigger kbd {
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     color: var(--stave-text-tertiary);
   }
 
   .party-pill {
     padding: 1px 6px;
-    border-radius: 999px;
+    border-radius: var(--stave-radius-pill);
     background-color: var(--stave-text-hero);
     color: var(--stave-bg);
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.04em;
   }

@@ -132,13 +132,13 @@
 
   .disc-header h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .disc-summary {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
@@ -197,21 +197,21 @@
   }
 
   .tile-label {
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     color: var(--stave-text-tertiary);
   }
 
   .tile-value {
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-hero);
   }
 
   .tile-sub {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
   }
@@ -222,7 +222,7 @@
     white-space: nowrap;
   }
 
-  @media (max-width: 780px) {
+  @container view (max-width: 560px) {
     .disc-grid {
       grid-template-columns: 1fr;
     }

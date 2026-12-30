@@ -21,6 +21,7 @@
 
   let viewMode = $state<'chart' | 'table'>('chart');
   let selectedIdx = $state<number | null>(null);
+  let barRefs: Array<HTMLButtonElement | undefined> = [];
 
   const maxBucketSec = $derived.by(() => {
     let max = 60;
@@ -111,13 +112,20 @@
   );
 
   function handleBarKeydown(ev: KeyboardEvent, idx: number): void {
+    let next = -1;
     if (ev.key === 'ArrowRight') {
-      ev.preventDefault();
-      selectedIdx = Math.min(buckets.length - 1, idx + 1);
+      next = Math.min(buckets.length - 1, idx + 1);
     } else if (ev.key === 'ArrowLeft') {
-      ev.preventDefault();
-      selectedIdx = Math.max(0, idx - 1);
+      next = Math.max(0, idx - 1);
+    } else if (ev.key === 'Home') {
+      next = 0;
+    } else if (ev.key === 'End') {
+      next = buckets.length - 1;
     }
+    if (next < 0) return;
+    ev.preventDefault();
+    selectedIdx = next;
+    barRefs[next]?.focus();
   }
 </script>
 
@@ -188,7 +196,9 @@
           {#each barEntries as entry (entry.bucket.isoDate)}
             <div role="listitem" class="bar-item">
               <button
+                bind:this={barRefs[entry.idx]}
                 type="button"
+                tabindex={entry.idx === effectiveIdx ? 0 : -1}
                 class={['bar-btn', entry.isSelected && 'selected']}
                 aria-label="{entry.label}: {formatListeningTime(entry.bucket.seconds)}, {formatPlayCount(entry.bucket.playCount, locale)}"
                 aria-pressed={entry.isSelected}
@@ -245,14 +255,14 @@
 
   .activity-header h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .activity-sub {
     margin: 2px 0 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-secondary);
   }
@@ -269,7 +279,7 @@
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -288,8 +298,7 @@
     border-radius: var(--stave-radius-pill);
     background: transparent;
     color: var(--stave-text-secondary);
-    font-family: var(--stave-font-sans);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     cursor: pointer;
     transition: background-color var(--stave-dur-micro) var(--stave-ease-out),
@@ -352,7 +361,7 @@
     border: 0.5px solid var(--stave-hairline);
     background-color: var(--stave-surface-low);
     color: var(--stave-text-secondary);
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -405,7 +414,7 @@
   .axis-row {
     display: flex;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
   }
@@ -424,7 +433,7 @@
   .activity-table {
     inline-size: 100%;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
   }
 
   .activity-table th {
@@ -454,7 +463,7 @@
 
   .muted {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--stave-text-base);
     color: var(--stave-text-secondary);
   }
 

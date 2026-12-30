@@ -27,7 +27,7 @@ Stave supporta dinamicamente **Dark Mode** (Obsidian Monolith predefinito) e **L
 | `TextHeroDark` (`--stave-text-hero`) | `#FFFFFF` | Large Title e hero (`18.49:1` su `#121414`) |
 | `TextPrimaryDark` (`--stave-text-primary`) | `#E4E2E0` | Platinum per titoli tracce e corpo principale (`14.31:1` / `12.65:1` / `11.12:1`) |
 | `TextSecondaryDark` (`--stave-text-secondary`) | `#A3A2A0` | Artisti, sottotitoli, metadati, didascalie, section overline (`7.25:1` / `6.41:1` / `5.63:1`) |
-| `TextTertiaryDark` (`--stave-text-tertiary`) | `#8E8D8B` | Placeholder, chevron di navigazione, label terziarie (`5.58:1` / `4.93:1`) |
+| `TextTertiaryDark` (`--stave-text-tertiary`) | `#939290` | Placeholder, chevron di navigazione, label terziarie (`5.95:1` / `5.26:1` / `4.62:1`) |
 | `DisabledBgDark` (`--stave-disabled-bg`) | `#2A2A29` | Sfondo CTA/controlli disattivi opachi |
 | `DisabledFgDark` (`--stave-disabled-fg`) | `#A3A2A0` | Testo/icone controlli disattivi (`5.63:1` su `#2A2A29`) |
 | `ControlBorderDark` (`--stave-control-border`) | `#737371` | Bordi controlli interattivi non testuali (`3.89:1` / `3.44:1`) |
@@ -80,7 +80,7 @@ Stave supporta dinamicamente **Dark Mode** (Obsidian Monolith predefinito) e **L
 | `--stave-text-hero` | `#FFFFFF` | `18.49:1` su bg | `#121414` | `16.21:1` su bg | AAA (`>=7:1`) |
 | `--stave-text-primary` | `#E4E2E0` | `14.31:1` / `12.65:1` / `11.12:1` | `#121414` | `16.21:1` / `18.49:1` / `14.66:1` | AAA (`>=7:1`) |
 | `--stave-text-secondary` | `#A3A2A0` | `7.25:1` / `6.41:1` / `5.63:1` | `#52565E` | `6.46:1` / `7.36:1` / `5.84:1` | AA (`>=4.5:1`) |
-| `--stave-text-tertiary` | `#8E8D8B` | `5.58:1` / `4.93:1` | `#5E626B` | `5.36:1` / `6.11:1` | AA (`>=4.5:1`) |
+| `--stave-text-tertiary` | `#939290` | `5.95:1` / `5.26:1` / `4.62:1` | `#5E626B` | `5.36:1` / `6.11:1` / `4.85:1` | AA (`>=4.5:1`) |
 | `--stave-disabled-bg` | `#2A2A29` | — | `#E2E5EC` | — | Superficie disattiva |
 | `--stave-disabled-fg` | `#A3A2A0` | `5.63:1` su disabled-bg | `#52565E` | `5.84:1` su disabled-bg | AA (`>=4.5:1`) |
 | `--stave-control-border` | `#737371` | `3.89:1` / `3.44:1` | `#767B85` | `3.73:1` / `4.25:1` | AA UI (`>=3:1`) |
@@ -91,6 +91,19 @@ Stave supporta dinamicamente **Dark Mode** (Obsidian Monolith predefinito) e **L
 | `--stave-focus-ring` | `#FFFFFF` | `18.49:1` / `16.35:1` | `#121414` | `16.21:1` / `18.49:1` | AA UI (`>=3:1`) |
 | `--stave-destructive` | `#FF6961` | `6.55:1` / `5.80:1` | `#C40014` | `5.49:1` / `6.26:1` | AA (`>=4.5:1`) |
 | `--stave-on-destructive` | `#121414` | `6.55:1` su destructive | `#FFFFFF` | `6.26:1` su destructive | AA (`>=4.5:1`) |
+
+### Addendum Desktop CSS (`rust/stave-desktop/src/styles/tokens.css`, Batch D)
+
+Token aggiuntivi codificati per il client Desktop mantenendo `--disable-gpu-compositing` (zero `backdrop-filter`/blur/`will-change`):
+
+- **Scala tipografica compatta** (minimo `11px` riservato a badge/kbd): `--stave-text-xs: 11px`, `--stave-text-sm: 12px`, `--stave-text-base: 13px`, `--stave-text-md: 14px`, `--stave-text-lg: 16px`, `--stave-text-xl: 20px`, `--stave-text-2xl: 28px` + eredita globale `button { font: inherit; }`.
+- **Micro-spacing codificato**: `--stave-space-0-5: 2px`, `--stave-space-1-5: 6px` (in aggiunta alla scala `4/8/12/16/20/24px`).
+- **Elevation / scrim / foreground su artwork** (rimappati a `none` / `Canvas` / `CanvasText` in `@media (forced-colors: active)`):
+  - `--stave-shadow-card`: `light-dark(0 4px 12px rgb(0 0 0 / 0.12), 0 4px 14px rgb(0 0 0 / 0.24))`
+  - `--stave-shadow-raised`: `light-dark(0 8px 24px rgb(0 0 0 / 0.16), 0 10px 28px rgb(0 0 0 / 0.34))`
+  - `--stave-shadow-modal`: `light-dark(0 18px 48px rgb(0 0 0 / 0.24), 0 24px 64px rgb(0 0 0 / 0.45))`
+  - `--stave-scrim`: `rgb(0 0 0 / 0.52)`, `--stave-scrim-strong`: `rgb(0 0 0 / 0.72)`
+  - `--stave-on-artwork`: `#ffffff`, `--stave-on-artwork-muted`: `rgb(255 255 255 / 0.78)`
 
 ### Token Legacy da Deprecare e Migrazione Non Distruttiva
 Durante le ondate di refactoring vanno eliminati:

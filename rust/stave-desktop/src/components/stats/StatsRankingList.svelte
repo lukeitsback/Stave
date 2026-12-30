@@ -280,13 +280,13 @@
 
   .ranking-header h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .ranking-caption {
-    font-size: 10px;
+    font-size: var(--stave-text-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
     color: var(--stave-text-tertiary);
@@ -347,7 +347,7 @@
   .rank {
     inline-size: 18px;
     text-align: center;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
@@ -377,7 +377,7 @@
     justify-content: center;
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 700;
   }
 
@@ -398,7 +398,7 @@
   }
 
   .row-title {
-    font-size: 14px;
+    font-size: var(--stave-text-md);
     font-weight: 600;
     color: var(--stave-text-hero);
     overflow: hidden;
@@ -407,7 +407,7 @@
   }
 
   .row-time {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-primary);
@@ -415,7 +415,7 @@
   }
 
   .row-meta {
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -428,8 +428,8 @@
   .row-right {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 11px;
+    gap: var(--stave-space-1-5);
+    font-size: var(--stave-text-xs);
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
     flex-shrink: 0;
@@ -457,7 +457,7 @@
     background-color: var(--stave-accent);
   }
 
-  @media (max-width: 860px) {
+  @container view (max-width: 620px) {
     .ranking-list.is-two-col {
       grid-template-columns: 1fr;
     }

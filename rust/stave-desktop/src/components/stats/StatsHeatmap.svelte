@@ -20,6 +20,54 @@
   let { cells, peakDayOfWeek, peakSlot }: Props = $props();
 
   let selectedKey = $state<string | null>(null);
+  let focusedPos = $state<{ day: number; slot: number } | null>(null);
+  let cellRefs: Record<string, HTMLButtonElement | undefined> = {};
+
+  const rovingPos = $derived.by(() => {
+    if (focusedPos) return focusedPos;
+    if (peakDayOfWeek !== null && peakSlot !== null) {
+      return { day: peakDayOfWeek, slot: peakSlot };
+    }
+    return { day: 0, slot: 0 };
+  });
+
+  function focusCell(day: number, slot: number): void {
+    const clampedDay = Math.max(0, Math.min(6, day));
+    const clampedSlot = Math.max(0, Math.min(3, slot));
+    focusedPos = { day: clampedDay, slot: clampedSlot };
+    const key = `${clampedDay}-${clampedSlot}`;
+    selectedKey = key;
+    cellRefs[key]?.focus();
+  }
+
+  function handleCellKeyDown(event: KeyboardEvent, day: number, slot: number): void {
+    switch (event.key) {
+      case 'ArrowRight':
+        event.preventDefault();
+        focusCell(day, slot + 1);
+        break;
+      case 'ArrowLeft':
+        event.preventDefault();
+        focusCell(day, slot - 1);
+        break;
+      case 'ArrowDown':
+        event.preventDefault();
+        focusCell(day + 1, slot);
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        focusCell(day - 1, slot);
+        break;
+      case 'Home':
+        event.preventDefault();
+        focusCell(event.ctrlKey ? 0 : day, 0);
+        break;
+      case 'End':
+        event.preventDefault();
+        focusCell(event.ctrlKey ? 6 : day, 3);
+        break;
+    }
+  }
 
   const cellMap = $derived.by(() => {
     const map = new Map<string, HeatmapCell>();
@@ -96,12 +144,21 @@
         {#each row.cells as entry (entry.key)}
           <div role="gridcell" class="hm-cell-wrap">
             <button
+              bind:this={cellRefs[entry.key]}
               type="button"
+              tabindex={row.dIdx === rovingPos.day && entry.cell.slot === rovingPos.slot ? 0 : -1}
               class={['hm-cell', `level-${entry.cell.level}`, selectedKey === entry.key && 'is-selected']}
               aria-label="{row.dayLong}, {entry.slotName}: {formatListeningTime(entry.cell.seconds)}, {formatPlayCount(entry.cell.playCount, locale)}"
-              onclick={() => (selectedKey = entry.key)}
+              onclick={() => {
+                focusedPos = { day: row.dIdx, slot: entry.cell.slot };
+                selectedKey = entry.key;
+              }}
               onmouseenter={() => (selectedKey = entry.key)}
-              onfocus={() => (selectedKey = entry.key)}
+              onfocus={() => {
+                focusedPos = { day: row.dIdx, slot: entry.cell.slot };
+                selectedKey = entry.key;
+              }}
+              onkeydown={(e) => handleCellKeyDown(e, row.dIdx, entry.cell.slot)}
             ></button>
           </div>
         {/each}
@@ -143,14 +200,14 @@
 
   .hm-header h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--stave-text-lg);
     font-weight: 700;
     color: var(--stave-text-hero);
   }
 
   .hm-sub {
     margin: 2px 0 0;
-    font-size: 12px;
+    font-size: var(--stave-text-sm);
     color: var(--stave-text-secondary);
   }
 
@@ -164,7 +221,7 @@
     border-radius: var(--stave-radius-pill);
     background-color: var(--stave-surface-elevated);
     color: var(--stave-text-hero);
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -184,14 +241,14 @@
 
   .hm-col-head {
     text-align: center;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--stave-text-tertiary);
   }
 
   .hm-row-head {
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     font-weight: 600;
     color: var(--stave-text-tertiary);
   }
@@ -238,7 +295,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: var(--stave-text-xs);
     color: var(--stave-text-tertiary);
   }
 
