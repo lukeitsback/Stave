@@ -58,7 +58,7 @@
 
 ## Design System
 
-Defined in [`DESIGN.md`](DESIGN.md) (**v2.1.0** — *Stave Obsidian Monolith × Apple Music Editorial*):
+Defined in [`DESIGN.md`](DESIGN.md):
 
 - **Monochrome Palette**:
   - **Dark Mode (default)**: Obsidian background `#121414`, Smoke Glass surfaces `#181919` / `#1F201F` / `#2A2A29`, Platinum text `#E4E2E0`, Pure White accent `#FFFFFF`.
